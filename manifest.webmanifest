@@ -1,18 +1,28 @@
 {
   "name": "Slick 'n' Slide: Joensuu",
   "short_name": "Slick Joensuu",
-  "description": "Moderni retro-arcade driftaus- ja kilpa-ajopeli Joensuun oikeilla kaduilla.",
+  "description": "Moderni retro-arcade 3D driftaus-, kilpa-ajo- ja poliisitakaa-ajopeli Joensuun oikeilla kaduilla.",
   "start_url": "./index.html",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "any",
   "background_color": "#0e1218",
   "theme_color": "#0e1218",
   "icons": [
     {
+      "src": "./assets/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "./assets/icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/svg+xml"
     }
   ]
 }

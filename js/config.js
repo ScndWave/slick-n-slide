@@ -5,9 +5,9 @@ export const CONFIG = {
   SECTOR_SIZE: 1800,
   BUILDING_SHRINK: 0.64,
 
-  // Extra-wide arcade roads (~30-35m wide!) + nimble car for sweeping drifts
-  ROAD_WIDTH_SCALE: 2.55,
-  MIN_ROAD_WIDTH: 13.0,
+  // Balanced wide arcade roads (~22-27m wide) + nimble car for sweeping drifts
+  ROAD_WIDTH_SCALE: 2.08,
+  MIN_ROAD_WIDTH: 10.8,
   CAR_LENGTH: 4.1,
   CAR_WIDTH: 2.1,
   CAR_RADIUS: 1.45,

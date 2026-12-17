@@ -57,6 +57,8 @@ class GameApp {
     this.toastTimer = 0;
     this.trafficMaintainTimer = 0;
     this.streamCheckTimer = 0;
+    this.frameCount = 0;
+    this.startingSession = false;
     this.menuCenter = { x: 0, y: 0 };
 
     this._cacheUI();
@@ -398,6 +400,16 @@ class GameApp {
   }
 
   async startSession() {
+    if (this.startingSession) return;
+    this.startingSession = true;
+    try {
+      await this._startSessionInner();
+    } finally {
+      this.startingSession = false;
+    }
+  }
+
+  async _startSessionInner() {
     this.ui.menuOverlay.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
@@ -890,7 +902,16 @@ class GameApp {
     }
 
     for (let i = 0; i < this.cars.length; i++) {
-      this.cars[i].update(dt, this.world, this.particles);
+      const c = this.cars[i];
+      const px = c.x, py = c.y;
+      c.update(dt, this.world, this.particles);
+      // Safety guard against NaN/Infinity coordinates freezing the camera or tile loop
+      if (!isFinite(c.x) || !isFinite(c.y) || !isFinite(c.vx) || !isFinite(c.vy)) {
+        c.x = isFinite(px) ? px : 0;
+        c.y = isFinite(py) ? py : 0;
+        c.vx = 0;
+        c.vy = 0;
+      }
     }
 
     resolveWorldCollisions(
@@ -954,7 +975,9 @@ class GameApp {
   _loop(now) {
     const dt = Math.min(0.045, Math.max(0.001, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
+    this.frameCount++;
 
+    this.world.beginFrame();
     this._step(dt);
 
     if (this.world.loadedSectors.size > 0) {
@@ -969,7 +992,8 @@ class GameApp {
         this.elapsedTime,
         this.mode === 'free' ? this.police.bustedProgress : 0
       );
-      if (this.state !== 'menu' && this.state !== 'loading') {
+      // Throttle radar minimap redraw to 15 FPS (every 4th frame) for silky 60 FPS in 2P & iPhone!
+      if (this.state !== 'menu' && this.state !== 'loading' && this.frameCount % 4 === 0) {
         this.renderer.renderMinimap(
           this.world,
           this.activeTrack,

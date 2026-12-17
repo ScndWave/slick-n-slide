@@ -110,10 +110,15 @@ export class DynamicCityWorld {
     this.graphNodeLookup = new Map();
     this.adj = [];
 
-    // Ground tile cache (240m x 240m chunks)
+    // Ground tile cache (240m x 240m chunks, 768px for fast 2P split-screen + iPhone memory)
     this.chunkWorldSize = 240;
-    this.chunkPixelSize = 1024;
+    this.chunkPixelSize = 768;
     this.chunks = new Map();
+    this.chunksBuiltThisFrame = 0;
+  }
+
+  beginFrame() {
+    this.chunksBuiltThisFrame = 0;
   }
 
   async init() {
@@ -292,17 +297,21 @@ export class DynamicCityWorld {
     ];
 
     for (const url of endpoints) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6500);
       try {
         const resp = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: `data=${encodeURIComponent(query)}`,
+          signal: controller.signal,
         });
+        clearTimeout(timer);
         if (!resp.ok) continue;
         const osm = await resp.json();
         return this._parseLiveOsmSector(osm, gx, gy, { minX, maxX, minY, maxY });
       } catch {
-        // try next endpoint
+        clearTimeout(timer);
       }
     }
     return null;
@@ -940,16 +949,23 @@ export class DynamicCityWorld {
   }
 
   drawVisibleGround(ctx, viewMinX, viewMinY, viewMaxX, viewMaxY) {
+    if (!isFinite(viewMinX) || !isFinite(viewMinY) || !isFinite(viewMaxX) || !isFinite(viewMaxY)) {
+      return;
+    }
     const cs = this.chunkWorldSize;
     const cx0 = Math.floor(viewMinX / cs);
     const cy0 = Math.floor(viewMinY / cs);
     const cx1 = Math.floor(viewMaxX / cs);
     const cy1 = Math.floor(viewMaxY / cs);
+    // Hard safety cap so an anomalous zoom/NaN can NEVER loop infinitely!
+    if (cx1 - cx0 > 18 || cy1 - cy0 > 18) return;
 
     for (let cx = cx0; cx <= cx1; cx++) {
       for (let cy = cy0; cy <= cy1; cy++) {
         const chunkCanvas = this._getOrRenderChunk(cx, cy);
-        ctx.drawImage(chunkCanvas, cx * cs, cy * cs, cs, cs);
+        if (chunkCanvas) {
+          ctx.drawImage(chunkCanvas, cx * cs, cy * cs, cs, cs);
+        }
       }
     }
   }
@@ -959,7 +975,11 @@ export class DynamicCityWorld {
     let canvas = this.chunks.get(key);
     if (canvas) return canvas;
 
-    if (this.chunks.size > 60) {
+    // Budget max 3 newly built chunks per frame so 2P split-screen NEVER freezes!
+    if (this.chunksBuiltThisFrame >= 3) return null;
+    this.chunksBuiltThisFrame++;
+
+    if (this.chunks.size > 120) {
       const oldestKey = this.chunks.keys().next().value;
       this.chunks.delete(oldestKey);
     }
@@ -1083,15 +1103,20 @@ export class DynamicCityWorld {
 
   _polyNearBox(pts, minX, minY, maxX, maxY) {
     if (!pts || !pts.length) return false;
-    let pMinX = Infinity, pMinY = Infinity, pMaxX = -Infinity, pMaxY = -Infinity;
-    for (let i = 0; i < pts.length; i++) {
-      const x = pts[i][0], y = pts[i][1];
-      if (x < pMinX) pMinX = x;
-      if (y < pMinY) pMinY = y;
-      if (x > pMaxX) pMaxX = x;
-      if (y > pMaxY) pMaxY = y;
+    let b = pts._bbox;
+    if (!b) {
+      let pMinX = Infinity, pMinY = Infinity, pMaxX = -Infinity, pMaxY = -Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const x = pts[i][0], y = pts[i][1];
+        if (x < pMinX) pMinX = x;
+        if (y < pMinY) pMinY = y;
+        if (x > pMaxX) pMaxX = x;
+        if (y > pMaxY) pMaxY = y;
+      }
+      b = [pMinX, pMinY, pMaxX, pMaxY];
+      pts._bbox = b;
     }
-    return !(pMaxX < minX || pMinX > maxX || pMaxY < minY || pMinY > maxY);
+    return !(b[2] < minX || b[0] > maxX || b[3] < minY || b[1] > maxY);
   }
 
   _drawRoadBatch(ctx, list, isBridge) {

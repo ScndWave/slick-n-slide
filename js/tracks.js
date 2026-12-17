@@ -88,43 +88,84 @@ export const TRACK_DEFS = [
   },
 ];
 
-function dijkstraPath(world, src, dst, blockedEdge = -1) {
+function dijkstraPath(world, src, dst, blockedEdge = -1, maxDist = 4500) {
   const n = world.graphNodes.length;
   if (src < 0 || dst < 0 || src >= n || dst >= n) return null;
+  if (src === dst) return [];
+
   const dist = new Float64Array(n).fill(Infinity);
   const prevNode = new Int32Array(n).fill(-1);
   const prevEdge = new Int32Array(n).fill(-1);
   const visited = new Uint8Array(n);
 
+  // Fast binary min-heap of [d, node]
+  const heap = [[0, src]];
   dist[src] = 0;
-  const open = [src];
 
-  while (open.length > 0) {
-    let bestIdx = 0;
-    for (let i = 1; i < open.length; i++) {
-      if (dist[open[i]] < dist[open[bestIdx]]) bestIdx = i;
+  const push = (d, node) => {
+    heap.push([d, node]);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p][0] <= heap[i][0]) break;
+      const tmp = heap[p];
+      heap[p] = heap[i];
+      heap[i] = tmp;
+      i = p;
     }
-    const u = open.splice(bestIdx, 1)[0];
+  };
+
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length > 0) {
+      heap[0] = last;
+      let i = 0;
+      const len = heap.length;
+      while (true) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let sm = i;
+        if (l < len && heap[l][0] < heap[sm][0]) sm = l;
+        if (r < len && heap[r][0] < heap[sm][0]) sm = r;
+        if (sm === i) break;
+        const tmp = heap[i];
+        heap[i] = heap[sm];
+        heap[sm] = tmp;
+        i = sm;
+      }
+    }
+    return top;
+  };
+
+  let expansions = 0;
+  while (heap.length > 0 && expansions < 3500) {
+    const [cd, u] = pop();
     if (visited[u]) continue;
     visited[u] = 1;
+    expansions++;
     if (u === dst) break;
+    if (cd > maxDist) break;
 
-    for (const nb of world.adj[u]) {
+    const nbs = world.adj[u];
+    for (let i = 0; i < nbs.length; i++) {
+      const nb = nbs[i];
       if (nb.edgeIdx === blockedEdge || visited[nb.to]) continue;
-      const nd = dist[u] + nb.len;
-      if (nd < dist[nb.to]) {
+      const nd = cd + nb.len;
+      if (nd < dist[nb.to] && nd <= maxDist) {
         dist[nb.to] = nd;
         prevNode[nb.to] = u;
         prevEdge[nb.to] = nb.edgeIdx;
-        open.push(nb.to);
+        push(nd, nb.to);
       }
     }
   }
 
-  if (prevNode[dst] === -1 && src !== dst) return null;
+  if (prevNode[dst] === -1) return null;
   const steps = [];
   let cur = dst;
-  while (cur !== src && cur !== -1) {
+  let guard = 0;
+  while (cur !== src && cur !== -1 && guard++ < 2000) {
     steps.push({ from: prevNode[cur], to: cur, edgeIdx: prevEdge[cur] });
     cur = prevNode[cur];
   }
@@ -138,7 +179,6 @@ function findAutoLoopSteps(world, cx, cy, targetLen = 1250) {
   let bestSteps = null;
   let bestScore = Infinity;
 
-  // Test edges near the neighborhood center
   const cands = [];
   for (let i = 0; i < world.roadEdges.length; i++) {
     const e = world.roadEdges[i];
@@ -149,11 +189,11 @@ function findAutoLoopSteps(world, cx, cy, targetLen = 1250) {
   }
   cands.sort((a, b) => a.d - b.d);
 
-  const maxTests = Math.min(45, cands.length);
+  const maxTests = Math.min(24, cands.length);
   for (let t = 0; t < maxTests; t++) {
     const ei = cands[t].idx;
     const e = world.roadEdges[ei];
-    const alt = dijkstraPath(world, e.b, e.a, ei);
+    const alt = dijkstraPath(world, e.b, e.a, ei, 2400);
     if (!alt || alt.length < 3) continue;
 
     let totalLen = e.len;
