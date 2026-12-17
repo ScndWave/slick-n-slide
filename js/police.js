@@ -156,8 +156,8 @@ export class PoliceSystem {
       this.heatScore = Math.max(0, this.heatScore - dt * 10);
     }
 
-    const spec = this.getStarSpec();
-    const sightRange = spec ? spec.sightRange : 115;
+    let spec = this.getStarSpec();
+    let sightRange = spec ? spec.sightRange : 115;
 
     // 1. Measure distances & despawn distant patrols
     let nearestPoliceDist = Infinity;
@@ -231,11 +231,15 @@ export class PoliceSystem {
       }
     }
 
+    // Refresh spec & sightRange in case reportOffense just escalated wantedLevel from 0 -> 1!
+    spec = this.getStarSpec();
+    sightRange = spec ? spec.sightRange : 115;
+
     // 4. Police Car AI: Calm Patrol vs Smart Intercept / Pull-Over Tactics!
     let chaserSlot = 0;
     for (let i = 0; i < this.policeCars.length; i++) {
       const cop = this.policeCars[i];
-      if (this.wantedLevel > 0 && cop.sirenActive) {
+      if (this.wantedLevel > 0 && spec && cop.sirenActive) {
         this._updateInterceptAI(cop, dt, playerCar, chaserSlot, spec);
         chaserSlot++;
       } else {
@@ -319,6 +323,7 @@ export class PoliceSystem {
    * - Slot 2+: Rear pursuit & opposite-side box-in!
    */
   _updateInterceptAI(cop, dt, player, slot, spec) {
+    if (!spec) return;
     cop.aiSpeedFactor = spec.speedMult + (slot === 1 ? 0.03 : 0);
 
     // Stuck recovery

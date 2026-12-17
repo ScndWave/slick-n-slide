@@ -973,39 +973,43 @@ class GameApp {
   }
 
   _loop(now) {
+    requestAnimationFrame((t) => this._loop(t));
+
     const dt = Math.min(0.045, Math.max(0.001, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
     this.frameCount++;
 
-    this.world.beginFrame();
-    this._step(dt);
+    try {
+      this.world.beginFrame();
+      this._step(dt);
 
-    if (this.world.loadedSectors.size > 0) {
-      const renderPlayers = this.state === 'menu' ? [] : this.players;
-      this.renderer.renderWorld(
-        this.world,
-        this.state === 'menu' ? null : this.activeTrack,
-        this.cars,
-        this.weapons,
-        this.particles,
-        renderPlayers,
-        this.elapsedTime,
-        this.mode === 'free' ? this.police.bustedProgress : 0
-      );
-      // Throttle radar minimap redraw to 15 FPS (every 4th frame) for silky 60 FPS in 2P & iPhone!
-      if (this.state !== 'menu' && this.state !== 'loading' && this.frameCount % 4 === 0) {
-        this.renderer.renderMinimap(
+      if (this.world.loadedSectors.size > 0) {
+        const renderPlayers = this.state === 'menu' ? [] : this.players;
+        this.renderer.renderWorld(
           this.world,
-          this.activeTrack,
+          this.state === 'menu' ? null : this.activeTrack,
           this.cars,
-          this.players,
-          this.mapSizes[this.mapSizeIdx],
-          this.elapsedTime
+          this.weapons,
+          this.particles,
+          renderPlayers,
+          this.elapsedTime,
+          this.mode === 'free' ? this.police.bustedProgress : 0
         );
+        // Throttle radar minimap redraw to 15 FPS (every 4th frame) for silky 60 FPS in 2P & iPhone!
+        if (this.state !== 'menu' && this.state !== 'loading' && this.frameCount % 4 === 0) {
+          this.renderer.renderMinimap(
+            this.world,
+            this.activeTrack,
+            this.cars,
+            this.players,
+            this.mapSizes[this.mapSizeIdx],
+            this.elapsedTime
+          );
+        }
       }
+    } catch (err) {
+      console.error('Game loop error:', err);
     }
-
-    requestAnimationFrame((t) => this._loop(t));
   }
 }
 
