@@ -514,7 +514,7 @@ body,
   transition: width 0.08s linear;
 }
 
-/* Mobile Touch Controls */
+/* Mobile Touch Controls (Analog Steer Pad + Auto-Gas + Ergonomic Drift) */
 .touch-controls {
   position: fixed;
   inset: 0;
@@ -524,34 +524,101 @@ body,
 
 .touch-left {
   position: absolute;
-  left: calc(16px + var(--safe-left));
-  bottom: calc(20px + var(--safe-bottom));
-  display: flex;
-  gap: 12px;
+  left: calc(14px + var(--safe-left));
+  bottom: calc(14px + var(--safe-bottom));
   pointer-events: auto;
+}
+
+.steer-pad {
+  position: relative;
+  width: 176px;
+  height: 76px;
+  border-radius: 38px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: rgba(12, 18, 28, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  touch-action: none;
+}
+
+.steer-pad.active-left {
+  border-color: var(--accent-cyan);
+  box-shadow: inset 24px 0 28px rgba(34, 211, 238, 0.25);
+}
+
+.steer-pad.active-right {
+  border-color: var(--accent-cyan);
+  box-shadow: inset -24px 0 28px rgba(34, 211, 238, 0.25);
+}
+
+.steer-arrow {
+  font-size: 22px;
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+}
+
+.steer-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  margin-top: -22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.85), rgba(34, 211, 238, 0.55));
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition: transform 0.04s linear;
 }
 
 .touch-right {
   position: absolute;
-  right: calc(16px + var(--safe-right));
-  bottom: calc(20px + var(--safe-bottom));
+  right: calc(14px + var(--safe-right));
+  bottom: calc(14px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
+  gap: 8px;
   pointer-events: auto;
 }
 
-.touch-weapon-row,
+.touch-top-row,
 .touch-pedal-row {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
+}
+
+.touch-mini-pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 20, 30, 0.65);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+
+.touch-mini-pill.active-auto {
+  border-color: rgba(34, 211, 238, 0.75);
+  background: rgba(34, 211, 238, 0.22);
+  color: #fff;
 }
 
 .touch-btn {
+  position: relative;
   border-radius: 18px;
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  background: rgba(15, 20, 30, 0.65);
+  border: 2px solid rgba(255, 255, 255, 0.26);
+  background: rgba(12, 18, 28, 0.56);
   color: #fff;
   font-weight: 900;
   backdrop-filter: blur(6px);
@@ -563,16 +630,59 @@ body,
 }
 
 .touch-btn.active {
-  background: rgba(255, 214, 10, 0.35);
+  background: rgba(255, 214, 10, 0.42);
   border-color: var(--accent-gold);
   transform: scale(0.95);
 }
 
-.steer-btn { width: 72px; height: 72px; font-size: 26px; }
-.weapon-touch { width: 56px; height: 56px; font-size: 24px; }
-.gas-btn { width: 74px; height: 76px; font-size: 13px; border-color: rgba(34, 211, 238, 0.6); background: rgba(34, 211, 238, 0.2); }
-.drift-btn { width: 66px; height: 76px; font-size: 13px; border-color: rgba(255, 214, 10, 0.6); background: rgba(255, 214, 10, 0.18); }
-.brake-btn { width: 62px; height: 76px; font-size: 12px; border-color: rgba(255, 77, 77, 0.55); background: rgba(255, 77, 77, 0.18); }
+.weapon-touch {
+  width: 48px;
+  height: 48px;
+  font-size: 20px;
+  border-radius: 14px;
+}
+
+.touch-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-gold);
+  color: #111;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.drift-btn {
+  width: 96px;
+  height: 76px;
+  font-size: 15px;
+  letter-spacing: 0.6px;
+  border-color: rgba(255, 214, 10, 0.7);
+  background: rgba(255, 214, 10, 0.22);
+}
+
+.brake-btn {
+  width: 68px;
+  height: 76px;
+  font-size: 12px;
+  border-color: rgba(255, 77, 77, 0.62);
+  background: rgba(255, 77, 77, 0.2);
+}
+
+.gas-btn {
+  width: 78px;
+  height: 76px;
+  font-size: 13px;
+  border-color: rgba(34, 211, 238, 0.7);
+  background: rgba(34, 211, 238, 0.24);
+}
 
 /* Overlays / Menus */
 .overlay {
@@ -963,10 +1073,103 @@ body,
 @media (max-width: 680px) {
   .menu-card { padding: 16px 14px; }
   .track-list, .spawn-grid { grid-template-columns: 1fr 1fr; }
-  .minimap-wrap.size-normal { width: 132px; height: 132px; }
-  .minimap-wrap.size-large { width: 205px; height: 205px; }
+  .minimap-wrap.size-normal { width: 112px; height: 112px; }
+  .minimap-wrap.size-large { width: 175px; height: 175px; }
   .hud-weapons { display: none; }
   .race-stats { gap: 10px; }
   .stat-chip .value { font-size: 14px; }
-  #hudSpeed { font-size: 26px; }
+  #hudSpeed { font-size: 24px; }
+  .hud-top-left { padding: 6px 10px; min-width: 124px; }
+  .speed-sign { width: 30px; height: 30px; font-size: 12px; border-width: 3px; }
+  .steer-pad { width: 160px; height: 72px; }
+}
+
+/* ULTRA-SLIM IPHONE LANDSCAPE HUD — leaves ~80% of the screen completely open for your 3D car! */
+@media (max-height: 540px) {
+  .hud-weapons { display: none !important; }
+
+  .hud-top-left {
+    top: calc(6px + var(--safe-top));
+    left: calc(8px + var(--safe-left));
+    padding: 4px 10px;
+    min-width: 0;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .speed-row { gap: 6px; }
+  #hudSpeed { font-size: 20px; }
+  .speed-box .unit { font-size: 9px; }
+  .speed-sign { width: 26px; height: 26px; font-size: 11px; border-width: 2.5px; }
+  .street-tag { margin-top: 0; font-size: 11px; max-width: 120px; }
+  .drift-badge {
+    position: fixed;
+    top: calc(44px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    margin-top: 0;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .hud-top-center-wrap {
+    top: calc(6px + var(--safe-top));
+    gap: 4px;
+  }
+  .hud-top-center {
+    padding: 4px 10px;
+    border-radius: 10px;
+  }
+  .race-stats { gap: 12px; }
+  .stat-chip .label { font-size: 8px; }
+  .stat-chip .value { font-size: 13px; }
+  .wanted-bar { padding: 2px 10px; }
+  .wanted-stars { font-size: 13px; }
+  .wanted-status { font-size: 9px; }
+  .toast-banner {
+    top: calc(46px + var(--safe-top));
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+
+  .hud-top-right {
+    top: calc(6px + var(--safe-top));
+    right: calc(8px + var(--safe-right));
+    gap: 5px;
+  }
+  .icon-btn {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 6px;
+    font-size: 11px;
+    border-radius: 8px;
+  }
+  .minimap-wrap.size-normal { width: 88px; height: 88px; border-radius: 10px; }
+  .minimap-wrap.size-large { width: 130px; height: 130px; border-radius: 12px; }
+  .minimap-label { font-size: 8px; padding: 1px 4px; bottom: 3px; left: 4px; }
+  .minimap-resize-btn { width: 22px; height: 22px; font-size: 11px; top: 4px; right: 4px; }
+
+  /* Compact corner touch controls so the center 3D car is 100% unobstructed! */
+  .touch-left {
+    left: calc(10px + var(--safe-left));
+    bottom: calc(8px + var(--safe-bottom));
+  }
+  .steer-pad { width: 154px; height: 64px; padding: 0 16px; }
+  .steer-knob { width: 38px; height: 38px; margin-left: -19px; margin-top: -19px; }
+  .touch-right {
+    right: calc(10px + var(--safe-right));
+    bottom: calc(8px + var(--safe-bottom));
+    gap: 5px;
+  }
+  .weapon-touch { width: 42px; height: 42px; font-size: 18px; }
+  .drift-btn { width: 88px; height: 64px; font-size: 14px; }
+  .brake-btn { width: 62px; height: 64px; font-size: 11px; }
+  .gas-btn { width: 68px; height: 64px; font-size: 12px; }
+  .touch-mini-pill { padding: 4px 8px; font-size: 9px; }
+
+  /* Menu fits cleanly in landscape too */
+  .menu-card { padding: 12px 16px; }
+  .brand-header { margin-bottom: 8px; }
+  .brand-header h1 { font-size: 26px; }
+  .subtitle { display: none; }
 }

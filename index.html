@@ -157,21 +157,29 @@
       </div>
     </div>
 
-    <!-- MOBILE / IPHONE TOUCH CONTROLS -->
+    <!-- MOBILE / IPHONE TOUCH CONTROLS (Analog Steer Pad + Auto-Gas + Big Ergonomic Drift!) -->
     <div id="touchControls" class="touch-controls hidden">
       <div class="touch-left">
-        <button id="touchLeft" class="touch-btn steer-btn" aria-label="Vasen">◀</button>
-        <button id="touchRight" class="touch-btn steer-btn" aria-label="Oikea">▶</button>
+        <div id="touchSteerPad" class="steer-pad" aria-label="Ohjaus">
+          <span class="steer-arrow left">◀</span>
+          <div id="touchSteerKnob" class="steer-knob"></div>
+          <span class="steer-arrow right">▶</span>
+        </div>
       </div>
       <div class="touch-right">
-        <div class="touch-weapon-row">
-          <button id="touchOil" class="touch-btn weapon-touch" aria-label="Öljyläikkä">🛢️</button>
-          <button id="touchMissile" class="touch-btn weapon-touch" aria-label="Ohjus">🚀</button>
+        <div class="touch-top-row">
+          <button id="touchAutoGas" class="touch-mini-pill active-auto">AUTO KAASU: ON</button>
+          <button id="touchOil" class="touch-btn weapon-touch" aria-label="Öljyläikkä">
+            🛢️<span id="touchOilCount" class="touch-badge">3</span>
+          </button>
+          <button id="touchMissile" class="touch-btn weapon-touch" aria-label="Ohjus">
+            🚀<span id="touchMissileCount" class="touch-badge">2</span>
+          </button>
         </div>
         <div class="touch-pedal-row">
           <button id="touchBrake" class="touch-btn brake-btn" aria-label="Jarru / Pakki">JARRU</button>
           <button id="touchDrift" class="touch-btn drift-btn" aria-label="Sladi">SLADI</button>
-          <button id="touchGas" class="touch-btn gas-btn" aria-label="Kaasu">KAASU</button>
+          <button id="touchGas" class="touch-btn gas-btn hidden" aria-label="Kaasu">KAASU</button>
         </div>
       </div>
     </div>

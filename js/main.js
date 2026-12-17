@@ -94,6 +94,8 @@ class GameApp {
       streamBadge: document.getElementById('streamBadge'),
       hudOilCount: document.getElementById('hudOilCount'),
       hudMissileCount: document.getElementById('hudMissileCount'),
+      touchOilCount: document.getElementById('touchOilCount'),
+      touchMissileCount: document.getElementById('touchMissileCount'),
       hudOilBtn: document.getElementById('hudOilBtn'),
       hudMissileBtn: document.getElementById('hudMissileBtn'),
       hudTurboFill: document.getElementById('hudTurboFill'),
@@ -520,11 +522,12 @@ class GameApp {
           : `🏁 ${def.name} • Taso: ${CONFIG.DIFFICULTIES[this.difficulty]?.label || 'Normaali'}`
       );
     } else {
-      // FREEMODE (works in 1P AND 2P Split-Screen!)
+      // FREEMODE: keep minimap compact on short mobile landscape screens so car stays 100% visible!
       this.activeTrack = null;
       this.ui.hudRaceStats.classList.add('hidden');
       this.ui.hudFreeStats.classList.remove('hidden');
-      this._setMapSize(is2P ? 0 : 1);
+      const isShortScreen = window.innerHeight < 560 || window.innerWidth < 700;
+      this._setMapSize(is2P || isShortScreen ? 0 : 1);
 
       const zone = CONFIG.SPAWN_ZONES[this.selectedSpawnIdx];
       const spawn = this.world.getNearestRoadSpawn(zone.x, zone.y);
@@ -754,6 +757,8 @@ class GameApp {
 
     this.ui.hudOilCount.textContent = p.oilCount;
     this.ui.hudMissileCount.textContent = p.missileCount;
+    if (this.ui.touchOilCount) this.ui.touchOilCount.textContent = p.oilCount;
+    if (this.ui.touchMissileCount) this.ui.touchMissileCount.textContent = p.missileCount;
     this.ui.hudOilBtn.classList.toggle('empty', p.oilCount <= 0);
     this.ui.hudMissileBtn.classList.toggle('empty', p.missileCount <= 0);
 

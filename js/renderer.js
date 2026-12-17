@@ -226,7 +226,9 @@ export class Renderer {
     const sy = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake * 14 : 0;
 
     const anchorX = vp.x + vp.w * 0.5 + sx;
-    const anchorY = vp.y + (isChase ? vp.h * 0.65 : vp.h * 0.5) + sy;
+    // On short landscape phone screens, place car slightly higher so bottom corner controls never clip it!
+    const chaseYRatio = vp.h < 500 ? 0.61 : 0.65;
+    const anchorY = vp.y + (isChase ? vp.h * chaseYRatio : vp.h * 0.5) + sy;
     const tiltY = isChase ? 0.55 : 1.0;
     const rot = isChase ? -(cam.chaseAngle + Math.PI * 0.5) : 0;
     const cosR = Math.cos(rot);
