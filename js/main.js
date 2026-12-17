@@ -33,7 +33,8 @@ class GameApp {
     this.renderer = new Renderer(this.canvas, this.minimapCanvas);
 
     this.state = 'loading';
-    this.mode = 'free'; // Start in Vapaa ajo (Koko Joensuu + Poliisit!) by default
+    this.playerCount = 1; // 1 | 2 (Split-Screen local multiplayer!)
+    this.mode = 'free';   // 'free' | 'race'
     this.selectedSpawnIdx = 0;
     this.selectedTrackIdx = 0;
     this.selectedColorIdx = 0;
@@ -46,8 +47,10 @@ class GameApp {
 
     this.activeTrack = null;
     this.cars = [];
+    this.players = [];
     this.playerCar = null;
     this.raceTime = 0;
+    this.finishGraceTimer = -1; // In 2P race, gives P2 a 7s sprint after P1 finishes!
     this.countdownTimer = 0;
     this.lastCountdownBeep = 4;
     this.elapsedTime = 0;
@@ -92,6 +95,15 @@ class GameApp {
       hudOilBtn: document.getElementById('hudOilBtn'),
       hudMissileBtn: document.getElementById('hudMissileBtn'),
       hudTurboFill: document.getElementById('hudTurboFill'),
+      hud2PWrap: document.getElementById('hud2PWrap'),
+      p1Stat: document.getElementById('p1Stat'),
+      p1Speed: document.getElementById('p1Speed'),
+      p1Oil: document.getElementById('p1Oil'),
+      p1Missile: document.getElementById('p1Missile'),
+      p2Stat: document.getElementById('p2Stat'),
+      p2Speed: document.getElementById('p2Speed'),
+      p2Oil: document.getElementById('p2Oil'),
+      p2Missile: document.getElementById('p2Missile'),
       minimapWrap: document.getElementById('minimapWrap'),
       minimapLabel: document.getElementById('minimapLabel'),
       btnMapSize: document.getElementById('btnMapSize'),
@@ -103,6 +115,9 @@ class GameApp {
       loadingBanner: document.getElementById('loadingBanner'),
       loadingText: document.getElementById('loadingText'),
       menuContent: document.getElementById('menuContent'),
+      btn1P: document.getElementById('btn1P'),
+      btn2P: document.getElementById('btn2P'),
+      twoPlayerHint: document.getElementById('twoPlayerHint'),
       modeRaceBtn: document.getElementById('modeRaceBtn'),
       modeFreeBtn: document.getElementById('modeFreeBtn'),
       spawnSection: document.getElementById('spawnSection'),
@@ -123,10 +138,24 @@ class GameApp {
   }
 
   _bindMenuUI() {
+    // 1P / 2P Split-Screen selector
+    const setPlayers = (count) => {
+      this.playerCount = count;
+      this.input.setTwoPlayer(count === 2);
+      this.ui.btn1P.classList.toggle('active', count === 1);
+      this.ui.btn2P.classList.toggle('active', count === 2);
+      this.ui.twoPlayerHint.classList.toggle('hidden', count !== 2);
+      // When switching to 2P, conveniently select Race mode (user can still pick Freemode!)
+      if (count === 2 && this.mode === 'free') {
+        this._setMode('race');
+      }
+    };
+    this.ui.btn1P.addEventListener('click', () => setPlayers(1));
+    this.ui.btn2P.addEventListener('click', () => setPlayers(2));
+
     this.ui.modeFreeBtn.addEventListener('click', () => this._setMode('free'));
     this.ui.modeRaceBtn.addEventListener('click', () => this._setMode('race'));
 
-    // Spawn Neighborhood Grid (Freemode across all of Joensuu!)
     CONFIG.SPAWN_ZONES.forEach((zone, idx) => {
       const btn = document.createElement('button');
       btn.className = 'spawn-btn' + (idx === this.selectedSpawnIdx ? ' active' : '');
@@ -145,7 +174,6 @@ class GameApp {
       this.ui.spawnGrid.appendChild(btn);
     });
 
-    // Race Track List
     TRACK_DEFS.forEach((def, idx) => {
       const btn = document.createElement('button');
       btn.className = 'track-item' + (idx === this.selectedTrackIdx ? ' active' : '');
@@ -164,7 +192,6 @@ class GameApp {
       this.ui.trackList.appendChild(btn);
     });
 
-    // Camera Mode selector
     document.querySelectorAll('[data-cam]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.renderer.setCameraMode(btn.dataset.cam);
@@ -175,7 +202,6 @@ class GameApp {
       });
     });
 
-    // Police toggle
     document.querySelectorAll('[data-police]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.police.enabled = btn.dataset.police === 'on';
@@ -185,7 +211,6 @@ class GameApp {
       });
     });
 
-    // Color picker
     CONFIG.CAR_COLORS.forEach((col, idx) => {
       const dot = document.createElement('button');
       dot.className = 'color-dot' + (idx === this.selectedColorIdx ? ' active' : '');
@@ -200,7 +225,6 @@ class GameApp {
       this.ui.colorPicker.appendChild(dot);
     });
 
-    // AI Difficulty pills
     document.querySelectorAll('[data-difficulty]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.difficulty = btn.dataset.difficulty;
@@ -210,7 +234,6 @@ class GameApp {
       });
     });
 
-    // Rivals & Laps
     document.querySelectorAll('[data-rivals]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.numRivals = Number(btn.dataset.rivals);
@@ -233,7 +256,6 @@ class GameApp {
       this.startSession();
     });
 
-    // HUD Quick Actions
     this.ui.btnCamMode.addEventListener('click', () => this._toggleCameraMode());
     document.getElementById('btnZoom').addEventListener('click', () => this.renderer.cycleZoom());
     document.getElementById('btnTouchToggle').addEventListener('click', () => {
@@ -253,7 +275,6 @@ class GameApp {
     });
     this.minimapCanvas.addEventListener('click', () => this._cycleMapSize());
 
-    // Modals
     document.getElementById('btnResume').addEventListener('click', () => this.togglePause());
     document.getElementById('btnRestart').addEventListener('click', () => {
       this.ui.pauseOverlay.classList.add('hidden');
@@ -316,7 +337,7 @@ class GameApp {
     try {
       await this.world.init();
       await this.world.ensureAreaReady(0, 0);
-      this.renderer.snapCamera(0, 0, -Math.PI * 0.5);
+      this.renderer.snapCamera(0, 0, -Math.PI * 0.5, 0);
       this._syncCamButton();
       this.ui.loadingBanner.classList.add('hidden');
       this.ui.menuContent.classList.remove('hidden');
@@ -334,13 +355,14 @@ class GameApp {
 
   _syncTouchVisibility() {
     const show =
+      this.playerCount === 1 &&
       this.input.touchVisible &&
       (this.state === 'playing' || this.state === 'countdown');
     this.ui.touchControls.classList.toggle('hidden', !show);
   }
 
-  showToast(text, shake = 0) {
-    if (shake > 0) this.renderer.addShake(shake);
+  showToast(text, shake = 0, camIdx = 0) {
+    if (shake > 0) this.renderer.addShake(shake, camIdx);
     if (!text) return;
     this.ui.toast.textContent = text;
     this.ui.toast.classList.remove('hidden');
@@ -353,6 +375,8 @@ class GameApp {
     this.police.reset();
     this._setMapSize(0);
     this.ui.hud.classList.add('hidden');
+    this.ui.hud.classList.remove('is-2p');
+    this.ui.hud2PWrap.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
     this.ui.countdown.classList.add('hidden');
@@ -378,7 +402,6 @@ class GameApp {
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
 
-    // Ensure target neighborhood sector is loaded before spawning!
     const targetPos =
       this.mode === 'race'
         ? TRACK_DEFS[this.selectedTrackIdx].center
@@ -393,10 +416,19 @@ class GameApp {
     this.weapons.clear();
     this.police.reset();
     this.cars = [];
+    this.players = [];
     this.raceTime = 0;
-    this.ui.hud.classList.remove('hidden');
+    this.finishGraceTimer = -1;
 
-    const playerColor = CONFIG.CAR_COLORS[this.selectedColorIdx];
+    const is2P = this.playerCount === 2;
+    this.input.setTwoPlayer(is2P);
+    this.ui.hud.classList.remove('hidden');
+    this.ui.hud.classList.toggle('is-2p', is2P);
+    this.ui.hud2PWrap.classList.toggle('hidden', !is2P);
+
+    const p1Color = CONFIG.CAR_COLORS[this.selectedColorIdx];
+    const otherColors = CONFIG.CAR_COLORS.filter((_, idx) => idx !== this.selectedColorIdx);
+    const p2Color = otherColors[0]; // distinct cyan/bright color for P2!
 
     if (this.mode === 'race') {
       const def = TRACK_DEFS[this.selectedTrackIdx];
@@ -414,28 +446,48 @@ class GameApp {
       this._setMapSize(0);
 
       const grid = this.activeTrack.startGrid;
-      const pSlot = grid[0];
-      this.playerCar = new Car({
+      const p1Slot = grid[0];
+      const p1 = new Car({
         id: 'player',
-        name: 'Sinä',
+        name: is2P ? 'Pelaaja 1' : 'Sinä',
         role: 'player',
-        color: playerColor,
-        x: pSlot.x,
-        y: pSlot.y,
-        angle: pSlot.angle,
+        color: p1Color,
+        x: p1Slot.x,
+        y: p1Slot.y,
+        angle: p1Slot.angle,
       });
-      this.cars.push(this.playerCar);
+      this.players.push(p1);
+      this.cars.push(p1);
+      this.playerCar = p1;
 
-      const rivalColors = CONFIG.CAR_COLORS.filter((_, idx) => idx !== this.selectedColorIdx);
-      for (let i = 0; i < this.numRivals; i++) {
+      let gridCursor = 1;
+      if (is2P) {
+        const p2Slot = grid[1];
+        const p2 = new Car({
+          id: 'player2',
+          name: 'Pelaaja 2',
+          role: 'player',
+          color: p2Color,
+          x: p2Slot.x,
+          y: p2Slot.y,
+          angle: p2Slot.angle,
+        });
+        this.players.push(p2);
+        this.cars.push(p2);
+        gridCursor = 2;
+      }
+
+      const aiColors = otherColors.slice(is2P ? 1 : 0);
+      const maxAI = Math.min(this.numRivals, grid.length - gridCursor);
+      for (let i = 0; i < maxAI; i++) {
         const prof = CONFIG.RIVAL_PROFILES[i % CONFIG.RIVAL_PROFILES.length];
-        const slot = grid[(i + 1) % grid.length];
+        const slot = grid[(gridCursor + i) % grid.length];
         this.cars.push(
           new Car({
             id: `ai_${i}`,
             name: prof.name,
             role: 'ai',
-            color: rivalColors[i % rivalColors.length],
+            color: aiColors[i % aiColors.length] || otherColors[i % otherColors.length],
             x: slot.x,
             y: slot.y,
             angle: slot.angle,
@@ -450,35 +502,57 @@ class GameApp {
       this.countdownTimer = 3.2;
       this.lastCountdownBeep = 4;
       this.ui.countdown.classList.remove('hidden');
-      const diffLabel = CONFIG.DIFFICULTIES[this.difficulty]?.label || 'Normaali';
-      this.showToast(`🏁 ${def.name} • Taso: ${diffLabel}`);
+      this.showToast(
+        is2P
+          ? `👥 KAKSINPELI: ${def.name} • P1 (WASD) vs P2 (Nuolet)!`
+          : `🏁 ${def.name} • Taso: ${CONFIG.DIFFICULTIES[this.difficulty]?.label || 'Normaali'}`
+      );
     } else {
-      // FREEMODE: Unified continuous Joensuu + Traffic + Finnish Police!
+      // FREEMODE (works in 1P AND 2P Split-Screen!)
       this.activeTrack = null;
       this.ui.hudRaceStats.classList.add('hidden');
       this.ui.hudFreeStats.classList.remove('hidden');
-      this._setMapSize(1); // Large live Joensuu radar in Freemode!
+      this._setMapSize(is2P ? 0 : 1);
 
       const zone = CONFIG.SPAWN_ZONES[this.selectedSpawnIdx];
       const spawn = this.world.getNearestRoadSpawn(zone.x, zone.y);
 
-      this.playerCar = new Car({
+      const p1 = new Car({
         id: 'player',
-        name: 'Sinä',
+        name: is2P ? 'Pelaaja 1' : 'Sinä',
         role: 'player',
-        color: playerColor,
+        color: p1Color,
         x: spawn.x,
         y: spawn.y,
         angle: spawn.angle,
       });
-      this.playerCar.oilCount = CONFIG.MAX_OIL;
-      this.playerCar.missileCount = CONFIG.MAX_MISSILES;
-      this.cars.push(this.playerCar);
+      p1.oilCount = CONFIG.MAX_OIL;
+      p1.missileCount = CONFIG.MAX_MISSILES;
+      this.players.push(p1);
+      this.cars.push(p1);
+      this.playerCar = p1;
+
+      if (is2P) {
+        const sideX = -Math.sin(spawn.angle) * 5.2;
+        const sideY = Math.cos(spawn.angle) * 5.2;
+        const p2 = new Car({
+          id: 'player2',
+          name: 'Pelaaja 2',
+          role: 'player',
+          color: p2Color,
+          x: spawn.x + sideX,
+          y: spawn.y + sideY,
+          angle: spawn.angle,
+        });
+        p2.oilCount = CONFIG.MAX_OIL;
+        p2.missileCount = CONFIG.MAX_MISSILES;
+        this.players.push(p2);
+        this.cars.push(p2);
+      }
 
       maintainFreemodeTraffic(this.world, this.playerCar, this.cars, 18);
       this.police.spawnInitialPatrols(this.world, this.playerCar, this.cars);
 
-      // Scatter pickups on nearby intersections
       const freePickups = [];
       const kinds = ['oil', 'missile', 'turbo'];
       for (let i = 0; i < this.world.graphNodes.length; i += 24) {
@@ -490,17 +564,21 @@ class GameApp {
       this.state = 'playing';
       this.ui.countdown.classList.add('hidden');
       this.showToast(
-        this.police.enabled
+        is2P
+          ? `👥 Vapaa ajo: ${zone.name} — P1 (WASD) & P2 (Nuolet)!`
+          : this.police.enabled
           ? `🚓 ${zone.name} — Noudata rajoituksia tai karkaa poliiseilta!`
           : `🛞 Vapaa ajo: ${zone.name} — koko Joensuu avoimena!`
       );
     }
 
-    this.renderer.snapCamera(this.playerCar.x, this.playerCar.y, this.playerCar.angle);
+    for (let i = 0; i < this.players.length; i++) {
+      this.renderer.snapCamera(this.players[i].x, this.players[i].y, this.players[i].angle, i);
+    }
     this._syncTouchVisibility();
   }
 
-  _updateRaceProgress() {
+  _updateRaceProgress(dt) {
     if (!this.activeTrack) return;
     const cps = this.activeTrack.checkpoints;
     const numCps = cps.length;
@@ -522,16 +600,28 @@ class GameApp {
             car.finishTime = this.raceTime;
             if (car.role === 'player') {
               this.sound.playLapFanfare(true);
-              this._finishRace();
+              if (this.players.length === 1) {
+                this._finishRace();
+                return;
+              }
+              // In 2P mode: if both finished -> finish immediately; else give 7s sprint!
+              if (this.players.every((pl) => pl.finished)) {
+                this._finishRace();
+                return;
+              } else if (this.finishGraceTimer < 0) {
+                this.finishGraceTimer = 7.0;
+                this.showToast(`🏁 ${car.name} MAALISSA! Toisella 7 sekuntia aikaa!`);
+              }
             }
           } else {
             car.lap++;
             if (car.role === 'player') {
               this.sound.playLapFanfare(false);
+              const prefix = this.players.length > 1 ? `${car.name}: ` : '';
               const msg =
                 car.lap === this.totalLaps
-                  ? '🔥 VIIMEINEN KIERROS!'
-                  : `🏁 KIERROS ${car.lap}/${this.totalLaps} (${formatTime(lapDuration)})`;
+                  ? `🔥 ${prefix}VIIMEINEN KIERROS!`
+                  : `🏁 ${prefix}KIERROS ${car.lap}/${this.totalLaps} (${formatTime(lapDuration)})`;
               this.showToast(msg);
             }
           }
@@ -548,6 +638,13 @@ class GameApp {
         passedCps * 1000 -
         Math.min(999, distToNext);
     }
+
+    if (this.finishGraceTimer >= 0) {
+      this.finishGraceTimer -= dt;
+      if (this.finishGraceTimer <= 0) {
+        this._finishRace();
+      }
+    }
   }
 
   _getStandings() {
@@ -563,11 +660,16 @@ class GameApp {
     this._syncTouchVisibility();
 
     const standings = this._getStandings();
-    const playerPos = standings.indexOf(this.playerCar) + 1;
-
     this.ui.finishBadge.textContent = this.activeTrack.def.name.toUpperCase();
-    this.ui.finishTitle.textContent =
-      playerPos === 1 ? '🏆 VOITTO! 1. SIJA!' : `🏁 ${playerPos}. SIJA!`;
+
+    if (this.players.length === 2) {
+      const winner = standings[0];
+      this.ui.finishTitle.textContent = `🏆 ${winner.name.toUpperCase()} VOITTI!`;
+    } else {
+      const playerPos = standings.indexOf(this.playerCar) + 1;
+      this.ui.finishTitle.textContent =
+        playerPos === 1 ? '🏆 VOITTO! 1. SIJA!' : `🏁 ${playerPos}. SIJA!`;
+    }
 
     this.ui.finishResults.innerHTML = standings
       .map((c, idx) => {
@@ -588,6 +690,37 @@ class GameApp {
     const p = this.playerCar;
     if (!p) return;
 
+    this.ui.streamBadge.classList.toggle('hidden', !this.world.isStreamingLive);
+
+    if (this.players.length === 2) {
+      const [p1, p2] = this.players;
+      this.ui.p1Speed.textContent = Math.round(p1.speed * 3.6);
+      this.ui.p1Oil.textContent = p1.oilCount;
+      this.ui.p1Missile.textContent = p1.missileCount;
+
+      this.ui.p2Speed.textContent = Math.round(p2.speed * 3.6);
+      this.ui.p2Oil.textContent = p2.oilCount;
+      this.ui.p2Missile.textContent = p2.missileCount;
+
+      if (this.mode === 'race') {
+        const standings = this._getStandings();
+        const pos1 = standings.indexOf(p1) + 1;
+        const pos2 = standings.indexOf(p2) + 1;
+        this.ui.p1Stat.textContent = `${pos1}/${standings.length} • Kierr. ${p1.lap}/${this.totalLaps}`;
+        this.ui.p2Stat.textContent = `${pos2}/${standings.length} • Kierr. ${p2.lap}/${this.totalLaps}`;
+        this.ui.hudPos.textContent = `P1:${pos1} P2:${pos2}`;
+        this.ui.hudLap.textContent = `${Math.max(p1.lap, p2.lap)}/${this.totalLaps}`;
+        this.ui.hudTime.textContent = formatTime(this.raceTime);
+      } else {
+        this.ui.p1Stat.textContent = `Sladi: ${p1.totalDriftScore + p1.driftComboScore}`;
+        this.ui.p2Stat.textContent = `Sladi: ${p2.totalDriftScore + p2.driftComboScore}`;
+        this.ui.hudFreeScore.textContent = p1.totalDriftScore + p2.totalDriftScore;
+        this.ui.hudBestDrift.textContent = Math.max(p1.bestDriftCombo, p2.bestDriftCombo);
+      }
+      return;
+    }
+
+    // 1-Player HUD
     const kmh = Math.round(p.speed * 3.6);
     const limit = p.speedLimit || 50;
     this.ui.hudSpeed.textContent = kmh;
@@ -597,9 +730,6 @@ class GameApp {
       this.mode === 'free' && kmh > limit + CONFIG.POLICE_SPEED_GRACE_KMH
     );
     this.ui.hudStreet.textContent = p.streetName || 'Joensuu';
-
-    // Streaming indicator
-    this.ui.streamBadge.classList.toggle('hidden', !this.world.isStreamingLive);
 
     if (p.driftComboScore > 15) {
       this.ui.hudDriftBadge.classList.remove('hidden');
@@ -631,7 +761,6 @@ class GameApp {
       this.ui.hudFreeScore.textContent = p.totalDriftScore + p.driftComboScore;
       this.ui.hudBestDrift.textContent = Math.max(p.bestDriftCombo, p.driftComboScore);
 
-      // Wanted stars & Pull-over / Busted progress
       const stars = this.police.wantedLevel;
       this.ui.wantedBar.classList.toggle('hidden', stars <= 0);
       if (stars > 0) {
@@ -681,12 +810,15 @@ class GameApp {
 
     if (this.state === 'menu') {
       const t = this.elapsedTime * 0.14;
-      this.renderer.camX = this.menuCenter.x + Math.cos(t) * 160;
-      this.renderer.camY = this.menuCenter.y + Math.sin(t * 0.8) * 120;
-      this.renderer.chaseAngle = t * 0.6;
-      this.renderer.currentZoom = 5.8;
+      const c0 = this.renderer.cams[0];
+      c0.x = this.menuCenter.x + Math.cos(t) * 160;
+      c0.y = this.menuCenter.y + Math.sin(t * 0.8) * 120;
+      c0.chaseAngle = t * 0.6;
+      c0.currentZoom = 5.8;
       return;
     }
+
+    const isSplit = this.players.length === 2;
 
     if (this.state === 'countdown') {
       this.countdownTimer -= dt;
@@ -702,7 +834,9 @@ class GameApp {
         this.sound.playBeep(true);
         setTimeout(() => this.ui.countdown.classList.add('hidden'), 650);
       }
-      this.renderer.updateCamera(dt, this.playerCar);
+      for (let i = 0; i < this.players.length; i++) {
+        this.renderer.updateCamera(dt, this.players[i], i, isSplit);
+      }
       this._updateHUD();
       return;
     }
@@ -711,27 +845,32 @@ class GameApp {
 
     this.raceTime += dt;
 
-    // Stream adjacent Joensuu sectors dynamically as you drive across the city!
+    // Stream Joensuu sectors around ALL active human players!
     this.streamCheckTimer -= dt;
     if (this.streamCheckTimer <= 0) {
       this.streamCheckTimer = 0.8;
-      this.world.streamAround(this.playerCar.x, this.playerCar.y);
-    }
-
-    // Player controls & weapons
-    this.playerCar.input = this.input.getDriveInput();
-    if (this.input.consumeAction('oil')) {
-      if (this.weapons.dropOil(this.playerCar, this.sound) && this.mode === 'free') {
-        this.police.reportOffense('ÖLJYLÄIKKÄ KADULLA', 50, this.sound, (m, s) => this.showToast(m, s), this.playerCar);
-      }
-    }
-    if (this.input.consumeAction('missile')) {
-      if (this.weapons.fireMissile(this.playerCar, this.sound) && this.mode === 'free') {
-        this.police.reportOffense('OHJUKSEN LAUKAISU', 75, this.sound, (m, s) => this.showToast(m, s), this.playerCar, true);
+      for (const pl of this.players) {
+        this.world.streamAround(pl.x, pl.y);
       }
     }
 
-    // AI / Traffic / Police updates
+    // Human player inputs & weapons (P1 + optional P2!)
+    for (let i = 0; i < this.players.length; i++) {
+      const pl = this.players[i];
+      pl.input = this.input.getDriveInput(i);
+      if (this.input.consumePlayerAction(i, 'oil')) {
+        if (this.weapons.dropOil(pl, this.sound) && this.mode === 'free') {
+          this.police.reportOffense('ÖLJYLÄIKKÄ KADULLA', 50, this.sound, (m, s) => this.showToast(m, s, i), pl);
+        }
+      }
+      if (this.input.consumePlayerAction(i, 'missile')) {
+        if (this.weapons.fireMissile(pl, this.sound) && this.mode === 'free') {
+          this.police.reportOffense('OHJUKSEN LAUKAISU', 75, this.sound, (m, s) => this.showToast(m, s, i), pl, true);
+        }
+      }
+    }
+
+    // AI & Traffic
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
       if (c.role === 'ai') {
@@ -747,30 +886,31 @@ class GameApp {
         this.trafficMaintainTimer = 1.5;
         maintainFreemodeTraffic(this.world, this.playerCar, this.cars, 18);
       }
-      this.police.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s));
+      this.police.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s, 0));
     }
 
-    // Car physics
     for (let i = 0; i < this.cars.length; i++) {
       this.cars[i].update(dt, this.world, this.particles);
     }
 
-    // World & car collisions (triggers police chase if ramming cars in Freemode!)
     resolveWorldCollisions(
       this.cars,
       this.world,
       this.activeTrack,
       this.particles,
       this.sound,
-      (impact) => this.renderer.addShake(impact * 0.6),
+      (impact) => {
+        this.renderer.addShake(impact * 0.55, 0);
+        if (isSplit) this.renderer.addShake(impact * 0.4, 1);
+      },
       (otherCar, impact) => {
-        if (this.mode === 'free' && impact > 11) {
+        if (this.mode === 'free' && impact > 11 && otherCar.role !== 'player') {
           const isCop = otherCar.role === 'police';
           this.police.reportOffense(
             isCop ? 'POLIISIAUTON TÖRMÄYS' : 'LIIKENNEKOLARI',
             isCop ? 85 : 55,
             this.sound,
-            (m, s) => this.showToast(m, s),
+            (m, s) => this.showToast(m, s, 0),
             this.playerCar,
             isCop
           );
@@ -778,7 +918,6 @@ class GameApp {
       }
     );
 
-    // Weapons & Pickups
     this.weapons.update(
       dt,
       this.cars,
@@ -786,22 +925,29 @@ class GameApp {
       this.activeTrack,
       this.particles,
       this.sound,
-      (msg, shake) => this.showToast(msg, shake)
+      (msg, shake) => this.showToast(msg, shake, 0)
     );
 
     if (this.mode === 'race') {
-      this._updateRaceProgress();
+      this._updateRaceProgress(dt);
     }
 
     this.particles.update(dt);
+
+    // Engine/drift audio driven by fastest/drifting human player
+    const maxSpeedRatio = Math.max(...this.players.map((pl) => pl.speed / CONFIG.MAX_SPEED));
+    const maxDrift = Math.max(...this.players.map((pl) => pl.driftAmount));
     this.sound.updateDriving(
-      this.playerCar.speed / CONFIG.MAX_SPEED,
-      this.playerCar.driftAmount,
+      maxSpeedRatio,
+      maxDrift,
       true,
       this.mode === 'free' ? this.police.sirenProximity : 0,
       dt
     );
-    this.renderer.updateCamera(dt, this.playerCar);
+
+    for (let i = 0; i < this.players.length; i++) {
+      this.renderer.updateCamera(dt, this.players[i], i, isSplit);
+    }
     this._updateHUD();
   }
 
@@ -812,13 +958,14 @@ class GameApp {
     this._step(dt);
 
     if (this.world.loadedSectors.size > 0) {
+      const renderPlayers = this.state === 'menu' ? [] : this.players;
       this.renderer.renderWorld(
         this.world,
         this.state === 'menu' ? null : this.activeTrack,
         this.cars,
         this.weapons,
         this.particles,
-        this.playerCar,
+        renderPlayers,
         this.elapsedTime,
         this.mode === 'free' ? this.police.bustedProgress : 0
       );
@@ -827,7 +974,7 @@ class GameApp {
           this.world,
           this.activeTrack,
           this.cars,
-          this.playerCar,
+          this.players,
           this.mapSizes[this.mapSizeIdx],
           this.elapsedTime
         );

@@ -104,8 +104,8 @@
       <div id="countdownOverlay" class="countdown hidden">3</div>
       <div id="toastBanner" class="toast-banner hidden"></div>
 
-      <!-- Bottom Center: Weapons Bar -->
-      <div class="hud-weapons">
+      <!-- Bottom Center: Weapons Bar (1P) -->
+      <div id="hudWeapons1P" class="hud-weapons">
         <button id="hudOilBtn" class="weapon-slot" data-weapon="oil">
           <span class="key-hint">Z</span>
           <span class="w-icon">🛢️</span>
@@ -123,6 +123,36 @@
           <span class="w-icon">💨</span>
           <span class="w-name">SLADI</span>
           <div class="turbo-bar"><div id="hudTurboFill" class="turbo-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- 2-PLAYER SPLIT-SCREEN COMPACT BOTTOM HUDS -->
+      <div id="hud2PWrap" class="hud-2p-wrap hidden">
+        <div class="hud-panel hud-2p-card p1-card">
+          <div class="p-head">
+            <span class="p-badge p1">P1 • WASD</span>
+            <span id="p1Stat" class="p-stat">1/4 • Kierr. 1/3</span>
+          </div>
+          <div class="p-body">
+            <div class="p-speed"><span id="p1Speed">0</span><small>KM/H</small></div>
+            <div class="p-weapons">
+              <span>🛢️ <b id="p1Oil">3</b> <small>(Q)</small></span>
+              <span>🚀 <b id="p1Missile">2</b> <small>(E)</small></span>
+            </div>
+          </div>
+        </div>
+        <div class="hud-panel hud-2p-card p2-card">
+          <div class="p-head">
+            <span class="p-badge p2">P2 • NUOLET</span>
+            <span id="p2Stat" class="p-stat">2/4 • Kierr. 1/3</span>
+          </div>
+          <div class="p-body">
+            <div class="p-speed"><span id="p2Speed">0</span><small>KM/H</small></div>
+            <div class="p-weapons">
+              <span>🛢️ <b id="p2Oil">3</b> <small>(.)</small></span>
+              <span>🚀 <b id="p2Missile">2</b> <small>(Enter)</small></span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -161,6 +191,17 @@
         </div>
 
         <div id="menuContent" class="menu-content hidden">
+          <!-- Player Count Selector (1P / 2P Split-Screen) -->
+          <div class="player-toggle-row">
+            <button id="btn1P" class="player-mode-btn active" data-players="1">👤 1 PELAAJA</button>
+            <button id="btn2P" class="player-mode-btn" data-players="2">👥 2 PELAAJAA (Jaettu ruutu • WASD vs Nuolet)</button>
+          </div>
+
+          <div id="twoPlayerHint" class="two-p-hint hidden">
+            <div><b class="p1-txt">P1 (Vasen):</b> W A S D • Sladi: L-Shift / Space • Öljy: Q • Ohjus: E</div>
+            <div><b class="p2-txt">P2 (Oikea):</b> Nuolet ↑←↓→ • Sladi: R-Shift / - • Öljy: . • Ohjus: Enter</div>
+          </div>
+
           <!-- Mode Tabs -->
           <div class="mode-grid">
             <button id="modeFreeBtn" class="mode-card active">
@@ -222,6 +263,7 @@
             <div id="raceOptionsGroup" class="setting-group hidden">
               <div class="section-title">VASTUSTAJAT &amp; KIERROKSET</div>
               <div class="pill-row">
+                <button class="pill-btn" data-rivals="0">0 AI</button>
                 <button class="pill-btn active" data-rivals="3">3 AI</button>
                 <button class="pill-btn" data-rivals="5">5 AI</button>
                 <span class="pill-sep">•</span>

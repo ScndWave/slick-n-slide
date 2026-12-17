@@ -97,9 +97,9 @@ export class WeaponSystem {
           particles.spawnSmoke(car.x, car.y, 0, 0, 1.3, 'rgba(30, 35, 45, 0.6)');
           if (car.role === 'player') {
             sound.playCollision(0.5);
-            onEvent?.('🛢️ ÖLJY! Pidä vastaohjauksella!', 0.35);
-          } else if (oil.ownerId === 'player') {
-            onEvent?.(`🛢️ ${car.name} luisti öljyläikkääsi!`, 0.15);
+            onEvent?.(`🛢️ ${car.name}: ÖLJYLÄIKKÄ!`, 0.35);
+          } else if (oil.ownerId === 'player' || oil.ownerId === 'player2') {
+            onEvent?.(`🛢️ ${car.name} liukastui öljyläikkään!`, 0.15);
           }
           // Slick gets worn away faster after being hit
           oil.age += 9;
@@ -184,9 +184,11 @@ export class WeaponSystem {
 
       if (exploded) {
         particles.spawnExplosion(m.x, m.y);
-        const player = cars.find((c) => c.role === 'player');
-        const distToPlayer = player ? Math.hypot(player.x - m.x, player.y - m.y) : 999;
-        if (distToPlayer < 130) {
+        const players = cars.filter((c) => c.role === 'player');
+        const distToPlayer = players.length
+          ? Math.min(...players.map((pl) => Math.hypot(pl.x - m.x, pl.y - m.y)))
+          : 999;
+        if (distToPlayer < 140) {
           sound.playExplosion();
         }
         for (let c = 0; c < cars.length; c++) {
@@ -200,8 +202,8 @@ export class WeaponSystem {
             car.vx += Math.cos(pushAng) * 8.5;
             car.vy += Math.sin(pushAng) * 8.5;
             if (car.role === 'player') {
-              onEvent?.('💥 OHJUS OSUI!', 0.85);
-            } else if (m.ownerId === 'player' && car === hitCar) {
+              onEvent?.(`💥 ${car.name} sai ohjusosuman!`, 0.85);
+            } else if ((m.ownerId === 'player' || m.ownerId === 'player2') && car === hitCar) {
               onEvent?.(`🚀 NAPAKYMPPI! ${car.name} sai osuman!`, 0.4);
             }
           }
