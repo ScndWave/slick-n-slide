@@ -1,0 +1,142 @@
+{
+  "city": "Joensuu",
+  "origin": {
+    "lat": 62.601,
+    "lon": 29.7636
+  },
+  "sectorSize": 1800.0,
+  "prebaked": [
+    [
+      -1,
+      -1
+    ],
+    [
+      -1,
+      0
+    ],
+    [
+      -2,
+      -1
+    ],
+    [
+      -2,
+      -2
+    ],
+    [
+      -3,
+      -2
+    ],
+    [
+      0,
+      -1
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      1,
+      -1
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      2,
+      -1
+    ]
+  ],
+  "landmarks": [
+    {
+      "name": "Joensuun Tori",
+      "x": 0.0,
+      "y": -0.0,
+      "kind": "plaza"
+    },
+    {
+      "name": "Ilosaari",
+      "x": 302.24,
+      "y": 200.61,
+      "kind": "island"
+    },
+    {
+      "name": "Pielisjoki",
+      "x": 430.31,
+      "y": -245.19,
+      "kind": "river"
+    },
+    {
+      "name": "Rautatieasema",
+      "x": 676.21,
+      "y": 156.03,
+      "kind": "station"
+    },
+    {
+      "name": "Mehtimäki",
+      "x": -1465.11,
+      "y": -245.19,
+      "kind": "landmark"
+    },
+    {
+      "name": "Noljakka",
+      "x": -2848.26,
+      "y": -1783.2,
+      "kind": "plaza"
+    },
+    {
+      "name": "Marjala",
+      "x": -5051.05,
+      "y": -3454.95,
+      "kind": "plaza"
+    },
+    {
+      "name": "ABC Marjala",
+      "x": -4743.69,
+      "y": -3923.04,
+      "kind": "landmark"
+    },
+    {
+      "name": "Kanervala",
+      "x": -1208.97,
+      "y": -1448.85,
+      "kind": "landmark"
+    },
+    {
+      "name": "Siihtala",
+      "x": 122.95,
+      "y": -1616.02,
+      "kind": "landmark"
+    },
+    {
+      "name": "Mutala",
+      "x": 1147.5,
+      "y": -1504.58,
+      "kind": "landmark"
+    },
+    {
+      "name": "Rantakylä",
+      "x": 2786.79,
+      "y": -2117.55,
+      "kind": "plaza"
+    },
+    {
+      "name": "Niinivaara",
+      "x": 1608.55,
+      "y": 557.25,
+      "kind": "plaza"
+    },
+    {
+      "name": "Karsikko",
+      "x": 2479.42,
+      "y": -222.9,
+      "kind": "landmark"
+    },
+    {
+      "name": "Penttilä",
+      "x": 430.31,
+      "y": 724.43,
+      "kind": "plaza"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141a24"/>
+      <stop offset="100%" stop-color="#0b0e14"/>
+    </linearGradient>
+    <linearGradient id="car" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff4d4d"/>
+      <stop offset="100%" stop-color="#c81d25"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Skid marks -->
+  <path d="M90 420 Q175 340 245 270" stroke="#080a0f" stroke-width="26" fill="none" stroke-linecap="round" opacity="0.85"/>
+  <path d="M140 445 Q225 365 295 295" stroke="#080a0f" stroke-width="26" fill="none" stroke-linecap="round" opacity="0.85"/>
+  <!-- Arcade curb accents -->
+  <path d="M40 160 L150 50" stroke="#ff3b30" stroke-width="14" stroke-dasharray="28 28"/>
+  <path d="M362 462 L472 352" stroke="#ffd60a" stroke-width="14" stroke-dasharray="28 28"/>
+  <!-- Drifting top-down car -->
+  <g transform="translate(275 235) rotate(-35)">
+    <rect x="-56" y="-92" width="112" height="184" rx="28" fill="#000" opacity="0.45" transform="translate(10 12)"/>
+    <rect x="-56" y="-92" width="112" height="184" rx="28" fill="url(#car)" stroke="#fff" stroke-width="4"/>
+    <!-- Racing stripe -->
+    <rect x="-12" y="-90" width="24" height="180" fill="#ffd60a" opacity="0.95"/>
+    <!-- Windshield -->
+    <rect x="-40" y="-42" width="80" height="44" rx="10" fill="#1b2a3d"/>
+    <!-- Rear window -->
+    <rect x="-36" y="28" width="72" height="28" rx="8" fill="#1b2a3d"/>
+    <!-- Headlights -->
+    <rect x="-42" y="-88" width="20" height="10" rx="4" fill="#fff7cc"/>
+    <rect x="22" y="-88" width="20" height="10" rx="4" fill="#fff7cc"/>
+  </g>
+</svg>

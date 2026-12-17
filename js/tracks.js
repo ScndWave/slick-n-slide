@@ -1,0 +1,377 @@
+/**
+ * Geo-coordinate Race Track builder on the unified Dynamic Joensuu World!
+ * Each track specifies real (x, y) coordinates in Joensuu meters (origin = Tori)
+ * so circuits work reliably across streamed sectors in Keskusta, Marjala, Noljakka, etc.
+ */
+
+export const TRACK_DEFS = [
+  {
+    id: 'torikierros',
+    name: 'Torikierros',
+    district: 'Keskusta',
+    subtitle: 'Klassikkorata Joensuun Torin ympäri',
+    difficulty: 'Helppo • ~850 m',
+    center: [40, 10],
+    // Niskakatu x Torikatu -> Niskakatu x Rantakatu -> Koskikatu x Rantakatu -> Koskikatu x Torikatu
+    coords: [
+      [55, -158],
+      [155, -116],
+      [32, 171],
+      [-65, 130],
+      [55, -158],
+    ],
+  },
+  {
+    id: 'ruutukaava',
+    name: 'Ruutukaava GP',
+    district: 'Keskusta',
+    subtitle: 'Tekninen keskustakierros (Rantakatu – Suvantokatu – Koulukatu)',
+    difficulty: 'Keskitaso • ~1,8 km',
+    center: [-100, 0],
+    coords: [
+      [55, -158],
+      [155, -116],
+      [32, 171],
+      [-129, 281],
+      [-330, 195],
+      [-371, 0],
+      [-247, -288],
+      [55, -158],
+    ],
+  },
+  {
+    id: 'sillaralli',
+    name: 'Pielisjoen Sillaralli',
+    district: 'Keskusta / Sillat',
+    subtitle: 'Huippunopea siltakisa: Sirkkalan silta → Itäranta → Suvantosilta',
+    difficulty: 'Haastava • ~2,5 km',
+    center: [280, 150],
+    coords: [
+      [32, 171],
+      [155, -116],
+      [424, -174],
+      [557, 235],
+      [378, 555],
+      [127, 439],
+      [32, 171],
+    ],
+  },
+  {
+    id: 'marjala-sprint',
+    name: 'Marjalan Aurinkokierros',
+    district: 'Marjala',
+    subtitle: 'Marjalan sydän: Aurinkokatu & Marjalantie',
+    difficulty: 'Helppo • ~1,2 km',
+    center: [-5020, -3430],
+    autoLoop: true,
+    targetLength: 1200,
+  },
+  {
+    id: 'noljakka-gp',
+    name: 'Noljakan Vauhtilenkki',
+    district: 'Noljakka',
+    subtitle: 'Vauhdikas sladirata Noljakan ja Marjalantien kaduilla',
+    difficulty: 'Keskitaso • ~1,4 km',
+    center: [-2850, -1780],
+    autoLoop: true,
+    targetLength: 1400,
+  },
+  {
+    id: 'niinivaara-gp',
+    name: 'Niinivaaran Mäkiralli',
+    district: 'Niinivaara',
+    subtitle: 'Tekninen itäpuolen katukisa Niinivaaralla',
+    difficulty: 'Haastava • ~1,3 km',
+    center: [1610, 550],
+    autoLoop: true,
+    targetLength: 1300,
+  },
+];
+
+function dijkstraPath(world, src, dst, blockedEdge = -1) {
+  const n = world.graphNodes.length;
+  if (src < 0 || dst < 0 || src >= n || dst >= n) return null;
+  const dist = new Float64Array(n).fill(Infinity);
+  const prevNode = new Int32Array(n).fill(-1);
+  const prevEdge = new Int32Array(n).fill(-1);
+  const visited = new Uint8Array(n);
+
+  dist[src] = 0;
+  const open = [src];
+
+  while (open.length > 0) {
+    let bestIdx = 0;
+    for (let i = 1; i < open.length; i++) {
+      if (dist[open[i]] < dist[open[bestIdx]]) bestIdx = i;
+    }
+    const u = open.splice(bestIdx, 1)[0];
+    if (visited[u]) continue;
+    visited[u] = 1;
+    if (u === dst) break;
+
+    for (const nb of world.adj[u]) {
+      if (nb.edgeIdx === blockedEdge || visited[nb.to]) continue;
+      const nd = dist[u] + nb.len;
+      if (nd < dist[nb.to]) {
+        dist[nb.to] = nd;
+        prevNode[nb.to] = u;
+        prevEdge[nb.to] = nb.edgeIdx;
+        open.push(nb.to);
+      }
+    }
+  }
+
+  if (prevNode[dst] === -1 && src !== dst) return null;
+  const steps = [];
+  let cur = dst;
+  while (cur !== src && cur !== -1) {
+    steps.push({ from: prevNode[cur], to: cur, edgeIdx: prevEdge[cur] });
+    cur = prevNode[cur];
+  }
+  return steps.reverse();
+}
+
+/**
+ * Automatically finds a clean, real closed street loop near (cx, cy) in ANY Joensuu district!
+ */
+function findAutoLoopSteps(world, cx, cy, targetLen = 1250) {
+  let bestSteps = null;
+  let bestScore = Infinity;
+
+  // Test edges near the neighborhood center
+  const cands = [];
+  for (let i = 0; i < world.roadEdges.length; i++) {
+    const e = world.roadEdges[i];
+    const d = Math.hypot(e.cx - cx, e.cy - cy);
+    if (d < 650 && e.len >= 22) {
+      cands.push({ idx: i, d });
+    }
+  }
+  cands.sort((a, b) => a.d - b.d);
+
+  const maxTests = Math.min(45, cands.length);
+  for (let t = 0; t < maxTests; t++) {
+    const ei = cands[t].idx;
+    const e = world.roadEdges[ei];
+    const alt = dijkstraPath(world, e.b, e.a, ei);
+    if (!alt || alt.length < 3) continue;
+
+    let totalLen = e.len;
+    for (const s of alt) totalLen += world.roadEdges[s.edgeIdx].len;
+    if (totalLen < 550 || totalLen > 2400) continue;
+
+    const score = Math.abs(totalLen - targetLen) + cands[t].d * 0.35;
+    if (score < bestScore) {
+      bestScore = score;
+      bestSteps = [{ from: e.a, to: e.b, edgeIdx: ei }, ...alt];
+    }
+  }
+  return bestSteps;
+}
+
+function resampleClosedLoop(rawPts, spacing = 5.5) {
+  const pts = [];
+  for (let i = 0; i < rawPts.length; i++) {
+    const a = rawPts[i];
+    const b = rawPts[(i + 1) % rawPts.length];
+    const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (segLen < 0.2) continue;
+    const steps = Math.max(1, Math.round(segLen / spacing));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      pts.push({ x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t });
+    }
+  }
+
+  const smooth = pts.map((p) => ({ ...p }));
+  for (let iter = 0; iter < 2; iter++) {
+    for (let i = 0; i < smooth.length; i++) {
+      const prev = smooth[(i - 1 + smooth.length) % smooth.length];
+      const curr = smooth[i];
+      const next = smooth[(i + 1) % smooth.length];
+      curr.x = curr.x * 0.65 + (prev.x + next.x) * 0.175;
+      curr.y = curr.y * 0.65 + (prev.y + next.y) * 0.175;
+    }
+  }
+
+  let totalDist = 0;
+  for (let i = 0; i < smooth.length; i++) {
+    const p = smooth[i];
+    const next = smooth[(i + 1) % smooth.length];
+    p.dist = totalDist;
+    const dx = next.x - p.x;
+    const dy = next.y - p.y;
+    p.angle = Math.atan2(dy, dx);
+    totalDist += Math.hypot(dx, dy);
+  }
+  return { points: smooth, totalLength: totalDist };
+}
+
+export function buildTrack(world, trackDef) {
+  const usedEdgeSet = new Set();
+  const trackNodeSet = new Set();
+  let allSteps = [];
+
+  if (trackDef.autoLoop) {
+    allSteps = findAutoLoopSteps(world, trackDef.center[0], trackDef.center[1], trackDef.targetLength || 1200) || [];
+  } else if (trackDef.coords) {
+    const wps = trackDef.coords.map(([x, y]) => world.findNearestGraphNode(x, y));
+    for (let i = 0; i < wps.length - 1; i++) {
+      const steps = dijkstraPath(world, wps[i], wps[i + 1]);
+      if (steps) allSteps.push(...steps);
+    }
+  }
+
+  // Fallback to auto-loop near center if coords couldn't connect
+  if (allSteps.length < 3) {
+    allSteps = findAutoLoopSteps(world, trackDef.center[0], trackDef.center[1], 1000) || [];
+  }
+
+  const rawPts = [];
+  for (const st of allSteps) {
+    usedEdgeSet.add(st.edgeIdx);
+    trackNodeSet.add(st.from);
+    trackNodeSet.add(st.to);
+    const edge = world.roadEdges[st.edgeIdx];
+    let ePts = edge.pts;
+    if (edge.a !== st.from) ePts = [...ePts].reverse();
+    for (let k = 0; k < ePts.length - 1; k++) {
+      rawPts.push(ePts[k]);
+    }
+  }
+
+  if (rawPts.length < 4) return null;
+
+  const { points, totalLength } = resampleClosedLoop(rawPts, 5.5);
+
+  let startIdx = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a0 = points[i].angle;
+    const a1 = points[(i + 6) % points.length].angle;
+    let diff = Math.abs(a1 - a0);
+    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+    if (diff < 0.08) {
+      startIdx = i;
+      break;
+    }
+  }
+
+  const rotatedPoints = points.slice(startIdx).concat(points.slice(0, startIdx));
+  let cum = 0;
+  for (let i = 0; i < rotatedPoints.length; i++) {
+    rotatedPoints[i].dist = cum;
+    const next = rotatedPoints[(i + 1) % rotatedPoints.length];
+    cum += Math.hypot(next.x - rotatedPoints[i].x, next.y - rotatedPoints[i].y);
+  }
+
+  const numCheckpoints = Math.max(7, Math.round(totalLength / 85));
+  const checkpoints = [];
+  for (let i = 0; i < numCheckpoints; i++) {
+    const idx = Math.floor((i / numCheckpoints) * rotatedPoints.length);
+    const pt = rotatedPoints[idx];
+    checkpoints.push({
+      index: i,
+      x: pt.x,
+      y: pt.y,
+      angle: pt.angle,
+      radius: 23,
+      pointIdx: idx,
+    });
+  }
+
+  const startGrid = [];
+  for (let slot = 0; slot < 6; slot++) {
+    const backSteps = 2 + Math.floor(slot / 2) * 2;
+    const idx = (rotatedPoints.length - backSteps) % rotatedPoints.length;
+    const pt = rotatedPoints[idx];
+    const side = slot % 2 === 0 ? -2.8 : 2.8;
+    startGrid.push({
+      x: pt.x - Math.sin(pt.angle) * side,
+      y: pt.y + Math.cos(pt.angle) * side,
+      angle: pt.angle,
+    });
+  }
+
+  // Side-street racing barricades pushed out cleanly for extra-wide streets!
+  const barriers = [];
+  for (const nid of trackNodeSet) {
+    for (const nb of world.adj[nid]) {
+      if (usedEdgeSet.has(nb.edgeIdx)) continue;
+      const edge = world.roadEdges[nb.edgeIdx];
+      let ePts = edge.pts;
+      if (edge.a !== nid) ePts = [...ePts].reverse();
+      if (ePts.length < 2) continue;
+
+      let targetDist = 18.0;
+      let walked = 0;
+      let bx = ePts[1][0];
+      let by = ePts[1][1];
+      let ang = Math.atan2(ePts[1][1] - ePts[0][1], ePts[1][0] - ePts[0][0]);
+
+      for (let k = 0; k < ePts.length - 1; k++) {
+        const dx = ePts[k + 1][0] - ePts[k][0];
+        const dy = ePts[k + 1][1] - ePts[k][1];
+        const segLen = Math.hypot(dx, dy);
+        if (walked + segLen >= targetDist) {
+          const t = (targetDist - walked) / Math.max(0.001, segLen);
+          bx = ePts[k][0] + dx * t;
+          by = ePts[k][1] + dy * t;
+          ang = Math.atan2(dy, dx);
+          break;
+        }
+        walked += segLen;
+        bx = ePts[k + 1][0];
+        by = ePts[k + 1][1];
+        ang = Math.atan2(dy, dx);
+      }
+
+      let tooClose = false;
+      for (let p = 0; p < rotatedPoints.length; p += 2) {
+        if (Math.hypot(rotatedPoints[p].x - bx, rotatedPoints[p].y - by) < 14.0) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (tooClose) continue;
+
+      const halfLen = Math.max(9.0, edge.w * 1.05);
+      const px = -Math.sin(ang) * halfLen;
+      const py = Math.cos(ang) * halfLen;
+      barriers.push({
+        ax: bx - px,
+        ay: by - py,
+        bx: bx + px,
+        by: by + py,
+        cx: bx,
+        cy: by,
+        angle: ang + Math.PI / 2,
+        len: halfLen * 2,
+      });
+    }
+  }
+
+  const pickupSpawns = [];
+  const numPickups = Math.max(5, Math.floor(totalLength / 150));
+  const kinds = ['missile', 'oil', 'turbo'];
+  for (let i = 0; i < numPickups; i++) {
+    const idx = Math.floor(((i + 0.5) / numPickups) * rotatedPoints.length);
+    const pt = rotatedPoints[idx];
+    const offset = i % 2 === 0 ? -3.2 : 3.2;
+    pickupSpawns.push({
+      x: pt.x - Math.sin(pt.angle) * offset,
+      y: pt.y + Math.cos(pt.angle) * offset,
+      kind: kinds[i % kinds.length],
+    });
+  }
+
+  return {
+    def: trackDef,
+    points: rotatedPoints,
+    totalLength,
+    checkpoints,
+    startGrid,
+    barriers,
+    pickupSpawns,
+    usedEdgeSet,
+  };
+}

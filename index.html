@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Slick Joensuu" />
+  <meta name="theme-color" content="#0e1218" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <title>Slick 'n' Slide: Joensuu 3D</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Speed, Live Finnish Speed Limit Sign, Street, Drift -->
+      <div class="hud-panel hud-top-left">
+        <div class="speed-row">
+          <div class="speed-box">
+            <span id="hudSpeed">0</span>
+            <span class="unit">KM/H</span>
+          </div>
+          <div id="hudSpeedSign" class="speed-sign" title="Nopeusrajoitus">50</div>
+        </div>
+        <div class="street-tag">
+          <span class="pin">📍</span>
+          <span id="hudStreet">Joensuu</span>
+        </div>
+        <div id="hudDriftBadge" class="drift-badge hidden">
+          <span id="hudDriftText">SLADI!</span>
+          <span id="hudDriftPoints">+0</span>
+        </div>
+      </div>
+
+      <!-- Top Center: Race Info or Freemode + GTA Wanted Stars -->
+      <div class="hud-top-center-wrap">
+        <div class="hud-panel hud-top-center">
+          <div id="hudRaceStats" class="race-stats">
+            <div class="stat-chip">
+              <span class="label">SIJA</span>
+              <span id="hudPos" class="value accent">1/4</span>
+            </div>
+            <div class="stat-chip">
+              <span class="label">KIERROS</span>
+              <span id="hudLap" class="value">1/3</span>
+            </div>
+            <div class="stat-chip">
+              <span class="label">AIKA</span>
+              <span id="hudTime" class="value mono">00:00.0</span>
+            </div>
+          </div>
+          <div id="hudFreeStats" class="race-stats hidden">
+            <div class="stat-chip">
+              <span class="label">TILA</span>
+              <span class="value accent">KOKO JOENSUU</span>
+            </div>
+            <div class="stat-chip">
+              <span class="label">PISTEET</span>
+              <span id="hudFreeScore" class="value mono">0</span>
+            </div>
+            <div class="stat-chip">
+              <span class="label">PARAS SLADI</span>
+              <span id="hudBestDrift" class="value mono">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- GTA Wanted Stars & Busted Bar -->
+        <div id="wantedBar" class="wanted-bar hidden">
+          <span class="wanted-siren">🚓</span>
+          <span id="wantedStars" class="wanted-stars">★☆☆☆☆</span>
+          <span id="wantedStatus" class="wanted-status">TAKAA-AJO</span>
+        </div>
+        <div id="bustedWrap" class="busted-wrap hidden">
+          <span>🚨 PIDÄTETÄÄN! KARKAA!</span>
+          <div class="busted-track"><div id="bustedFill" class="busted-fill"></div></div>
+        </div>
+        <div id="streamBadge" class="stream-badge hidden">📡 Ladataan uutta Joensuun aluetta...</div>
+      </div>
+
+      <!-- Top Right: Resizable Dynamic Joensuu Minimap + Quick Controls -->
+      <div class="hud-top-right">
+        <div class="hud-actions">
+          <button id="btnCamMode" class="icon-btn active-toggle" title="Kuvakulma: Takaviisto 3D / Ylhäältä (V)">🎥 3D</button>
+          <button id="btnZoom" class="icon-btn" title="Kamera-zoom (C)">🔍</button>
+          <button id="btnTouchToggle" class="icon-btn" title="Kosketusohjaimet">📱</button>
+          <button id="btnMute" class="icon-btn" title="Äänet (M)">🔊</button>
+          <button id="btnPause" class="icon-btn" title="Tauko (Esc)">⏸</button>
+        </div>
+        <div id="minimapWrap" class="minimap-wrap size-normal">
+          <canvas id="minimapCanvas" width="380" height="380"></canvas>
+          <div id="minimapLabel" class="minimap-label">JOENSUU</div>
+          <button id="btnMapSize" class="minimap-resize-btn" title="Muuta kartan kokoa (Tab)">⤢</button>
+        </div>
+      </div>
+
+      <!-- Center Big Countdown / Alerts -->
+      <div id="countdownOverlay" class="countdown hidden">3</div>
+      <div id="toastBanner" class="toast-banner hidden"></div>
+
+      <!-- Bottom Center: Weapons Bar -->
+      <div class="hud-weapons">
+        <button id="hudOilBtn" class="weapon-slot" data-weapon="oil">
+          <span class="key-hint">Z</span>
+          <span class="w-icon">🛢️</span>
+          <span class="w-name">ÖLJY</span>
+          <span id="hudOilCount" class="w-count">3</span>
+        </button>
+        <button id="hudMissileBtn" class="weapon-slot" data-weapon="missile">
+          <span class="key-hint">X</span>
+          <span class="w-icon">🚀</span>
+          <span class="w-name">OHJUS</span>
+          <span id="hudMissileCount" class="w-count">2</span>
+        </button>
+        <div class="weapon-slot boost-slot" id="hudBoostSlot">
+          <span class="key-hint">SPACE</span>
+          <span class="w-icon">💨</span>
+          <span class="w-name">SLADI</span>
+          <div class="turbo-bar"><div id="hudTurboFill" class="turbo-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOBILE / IPHONE TOUCH CONTROLS -->
+    <div id="touchControls" class="touch-controls hidden">
+      <div class="touch-left">
+        <button id="touchLeft" class="touch-btn steer-btn" aria-label="Vasen">◀</button>
+        <button id="touchRight" class="touch-btn steer-btn" aria-label="Oikea">▶</button>
+      </div>
+      <div class="touch-right">
+        <div class="touch-weapon-row">
+          <button id="touchOil" class="touch-btn weapon-touch" aria-label="Öljyläikkä">🛢️</button>
+          <button id="touchMissile" class="touch-btn weapon-touch" aria-label="Ohjus">🚀</button>
+        </div>
+        <div class="touch-pedal-row">
+          <button id="touchBrake" class="touch-btn brake-btn" aria-label="Jarru / Pakki">JARRU</button>
+          <button id="touchDrift" class="touch-btn drift-btn" aria-label="Sladi">SLADI</button>
+          <button id="touchGas" class="touch-btn gas-btn" aria-label="Kaasu">KAASU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN MENU OVERLAY -->
+    <div id="menuOverlay" class="overlay">
+      <div class="menu-card">
+        <div class="brand-header">
+          <div class="badge-retro">DYNAAMINEN KOKO JOENSUU • 3D &amp; POLIISIT</div>
+          <h1>SLICK <span>'N'</span> SLIDE</h1>
+          <p class="subtitle">Aja vapaasti läpi koko Joensuun Marjalasta Rantakylään — tai kisaa kaduilla!</p>
+        </div>
+
+        <div id="loadingBanner" class="loading-banner">
+          <div class="spinner"></div>
+          <span id="loadingText">Ladataan Joensuun dynaamista karttaa...</span>
+        </div>
+
+        <div id="menuContent" class="menu-content hidden">
+          <!-- Mode Tabs -->
+          <div class="mode-grid">
+            <button id="modeFreeBtn" class="mode-card active">
+              <div class="mode-icon">🚓</div>
+              <div class="mode-title">VAPAA AJO — KOKO JOENSUU</div>
+              <div class="mode-desc">Avoin kaupunki • Liikennemerkit • GTA-poliisit takaa-ajoon!</div>
+            </button>
+            <button id="modeRaceBtn" class="mode-card">
+              <div class="mode-icon">🏁</div>
+              <div class="mode-title">KILPA-AJO</div>
+              <div class="mode-desc">6 kisarataa eri kaupunginosissa • AI-vastustajat • Aseet</div>
+            </button>
+          </div>
+
+          <!-- Spawn Neighborhood Picker (Freemode) -->
+          <div id="spawnSection" class="section-block">
+            <div class="section-title">ALOITUSALUE (VOIT AJAA VAPAASTI KOKO JOENSUUN LÄPI!)</div>
+            <div id="spawnGrid" class="spawn-grid"></div>
+          </div>
+
+          <!-- Track Picker (Race mode) -->
+          <div id="trackSection" class="section-block hidden">
+            <div class="section-title">VALITSE RATA JOENSUUSTA</div>
+            <div id="trackList" class="track-list"></div>
+          </div>
+
+          <!-- Settings Row -->
+          <div class="settings-row">
+            <div class="setting-group">
+              <div class="section-title">KUVAKULMA</div>
+              <div class="pill-row">
+                <button class="pill-btn active" data-cam="chase3d">🎥 Takaviisto 3D</button>
+                <button class="pill-btn" data-cam="topdown">🗺️ Ylhäältä 2.5D</button>
+              </div>
+            </div>
+
+            <div class="setting-group">
+              <div class="section-title">AUTON VÄRI</div>
+              <div id="colorPicker" class="color-picker"></div>
+            </div>
+
+            <div id="policeOptionGroup" class="setting-group">
+              <div class="section-title">POLIISIT (GTA)</div>
+              <div class="pill-row">
+                <button class="pill-btn active" data-police="on">🚓 Päällä</button>
+                <button class="pill-btn" data-police="off">Pois</button>
+              </div>
+            </div>
+
+            <div id="difficultyGroup" class="setting-group hidden">
+              <div class="section-title">VASTUSTAJIEN TASO</div>
+              <div class="pill-row">
+                <button class="pill-btn" data-difficulty="easy">Helppo</button>
+                <button class="pill-btn active" data-difficulty="normal">Normaali</button>
+                <button class="pill-btn" data-difficulty="hard">Vaikea</button>
+              </div>
+            </div>
+
+            <div id="raceOptionsGroup" class="setting-group hidden">
+              <div class="section-title">VASTUSTAJAT &amp; KIERROKSET</div>
+              <div class="pill-row">
+                <button class="pill-btn active" data-rivals="3">3 AI</button>
+                <button class="pill-btn" data-rivals="5">5 AI</button>
+                <span class="pill-sep">•</span>
+                <button class="pill-btn active" data-laps="3">3 kierr.</button>
+                <button class="pill-btn" data-laps="5">5 kierr.</button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btnStartGame" class="btn-primary">
+            <span>KÄYNNISTÄ AJO</span>
+            <span class="arrow">→</span>
+          </button>
+
+          <div class="controls-help">
+            <span><b>Ohjaus:</b> Nuolet / WASD</span>
+            <span><b>Sladi:</b> Space + Kaasu</span>
+            <span><b>Öljy:</b> Z</span>
+            <span><b>Ohjus:</b> X</span>
+            <span><b>Kuvakulma:</b> V</span>
+            <span><b>Kartan koko:</b> Tab</span>
+          </div>
+          <div class="attribution">
+            Dynaaminen kartta © OpenStreetMap contributors • Koko Joensuu
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <h2>TAUKO</h2>
+        <div class="modal-buttons">
+          <button id="btnResume" class="btn-primary">JATKA AJOA</button>
+          <button id="btnRestart" class="btn-secondary">ALOITA ALUSTA</button>
+          <button id="btnBackToMenu" class="btn-ghost">PÄÄVALIKKO</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RACE FINISH OVERLAY -->
+    <div id="finishOverlay" class="overlay hidden">
+      <div class="modal-card finish-card">
+        <div class="badge-retro" id="finishBadge">MAALISSA!</div>
+        <h2 id="finishTitle">1. SIJA!</h2>
+        <div id="finishResults" class="results-table"></div>
+        <div class="modal-buttons">
+          <button id="btnPlayAgain" class="btn-primary">AJA UUDELLEEN</button>
+          <button id="btnFinishMenu" class="btn-secondary">VAIHDA RATAA / VALIKKO</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
