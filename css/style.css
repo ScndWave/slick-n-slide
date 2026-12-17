@@ -526,56 +526,16 @@ body,
   position: absolute;
   left: calc(14px + var(--safe-left));
   bottom: calc(14px + var(--safe-bottom));
+  display: flex;
+  gap: 10px;
   pointer-events: auto;
 }
 
-.steer-pad {
-  position: relative;
-  width: 176px;
+.steer-btn {
+  width: 78px;
   height: 76px;
-  border-radius: 38px;
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  background: rgba(12, 18, 28, 0.56);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 22px;
-  touch-action: none;
-}
-
-.steer-pad.active-left {
-  border-color: var(--accent-cyan);
-  box-shadow: inset 24px 0 28px rgba(34, 211, 238, 0.25);
-}
-
-.steer-pad.active-right {
-  border-color: var(--accent-cyan);
-  box-shadow: inset -24px 0 28px rgba(34, 211, 238, 0.25);
-}
-
-.steer-arrow {
-  font-size: 22px;
-  font-weight: 900;
-  color: rgba(255, 255, 255, 0.72);
-  pointer-events: none;
-}
-
-.steer-knob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 44px;
-  height: 44px;
-  margin-left: -22px;
-  margin-top: -22px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.85), rgba(34, 211, 238, 0.55));
-  border: 2px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  transition: transform 0.04s linear;
+  font-size: 26px;
+  border-color: rgba(255, 255, 255, 0.32);
 }
 
 .touch-right {
@@ -1081,7 +1041,7 @@ body,
   #hudSpeed { font-size: 24px; }
   .hud-top-left { padding: 6px 10px; min-width: 124px; }
   .speed-sign { width: 30px; height: 30px; font-size: 12px; border-width: 3px; }
-  .steer-pad { width: 160px; height: 72px; }
+  .steer-btn { width: 72px; height: 72px; font-size: 24px; }
 }
 
 /* ULTRA-SLIM IPHONE LANDSCAPE HUD — leaves ~80% of the screen completely open for your 3D car! */
@@ -1153,9 +1113,9 @@ body,
   .touch-left {
     left: calc(10px + var(--safe-left));
     bottom: calc(8px + var(--safe-bottom));
+    gap: 8px;
   }
-  .steer-pad { width: 154px; height: 64px; padding: 0 16px; }
-  .steer-knob { width: 38px; height: 38px; margin-left: -19px; margin-top: -19px; }
+  .steer-btn { width: 70px; height: 64px; font-size: 22px; }
   .touch-right {
     right: calc(10px + var(--safe-right));
     bottom: calc(8px + var(--safe-bottom));

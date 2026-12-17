@@ -21,7 +21,8 @@ export class InputController {
     this.autoGas = this.isTouchDevice;
 
     this.touch = {
-      steerValue: 0, // smooth -1..1 from left steer pad
+      left: false,
+      right: false,
       gas: false,
       brake: false,
       drift: false,
@@ -117,8 +118,8 @@ export class InputController {
   _bindTouchControls() {
     this._syncAutoGasUI();
 
-    const steerPad = document.getElementById('touchSteerPad');
-    const steerKnob = document.getElementById('touchSteerKnob');
+    const leftBtn = document.getElementById('touchLeft');
+    const rightBtn = document.getElementById('touchRight');
     const gasBtn = document.getElementById('touchGas');
     const driftBtn = document.getElementById('touchDrift');
     const brakeBtn = document.getElementById('touchBrake');
@@ -134,89 +135,7 @@ export class InputController {
       });
     }
 
-    // Smooth Analog Left-Thumb Steering Pad (supports both tap-left/right AND sliding!)
-    let steerTouchId = null;
-    const updateSteerFromX = (clientX) => {
-      if (!steerPad) return;
-      const rect = steerPad.getBoundingClientRect();
-      const center = rect.left + rect.width * 0.5;
-      const half = Math.max(20, rect.width * 0.42);
-      let norm = (clientX - center) / half;
-      norm = Math.max(-1, Math.min(1, norm));
-      // Small deadzone in exact center
-      if (Math.abs(norm) < 0.08) norm = 0;
-      this.touch.steerValue = norm;
-      if (steerKnob) {
-        steerKnob.style.transform = `translateX(${Math.round(norm * 38)}px)`;
-      }
-      steerPad.classList.toggle('active-left', norm < -0.15);
-      steerPad.classList.toggle('active-right', norm > 0.15);
-    };
-
-    const resetSteer = () => {
-      steerTouchId = null;
-      this.touch.steerValue = 0;
-      if (steerKnob) steerKnob.style.transform = 'translateX(0px)';
-      if (steerPad) {
-        steerPad.classList.remove('active-left', 'active-right');
-      }
-    };
-
-    if (steerPad) {
-      // Native Touch Events for rock-solid iOS Safari multi-touch
-      steerPad.addEventListener(
-        'touchstart',
-        (e) => {
-          e.preventDefault();
-          const t = e.changedTouches[0];
-          steerTouchId = t.identifier;
-          updateSteerFromX(t.clientX);
-        },
-        { passive: false }
-      );
-      steerPad.addEventListener(
-        'touchmove',
-        (e) => {
-          e.preventDefault();
-          for (let i = 0; i < e.touches.length; i++) {
-            const t = e.touches[i];
-            if (t.identifier === steerTouchId) {
-              updateSteerFromX(t.clientX);
-              break;
-            }
-          }
-        },
-        { passive: false }
-      );
-      const endSteer = (e) => {
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === steerTouchId) {
-            resetSteer();
-            break;
-          }
-        }
-      };
-      steerPad.addEventListener('touchend', endSteer, { passive: false });
-      steerPad.addEventListener('touchcancel', endSteer, { passive: false });
-
-      // Mouse fallback for desktop testing of touch UI
-      let mouseSteering = false;
-      steerPad.addEventListener('mousedown', (e) => {
-        mouseSteering = true;
-        updateSteerFromX(e.clientX);
-      });
-      window.addEventListener('mousemove', (e) => {
-        if (mouseSteering) updateSteerFromX(e.clientX);
-      });
-      window.addEventListener('mouseup', () => {
-        if (mouseSteering) {
-          mouseSteering = false;
-          resetSteer();
-        }
-      });
-    }
-
-    // Rock-solid multi-touch hold buttons (evaluated directly from active touches!)
+    // Rock-solid native multi-touch hold buttons (never drop simultaneous steer + drift + weapons!)
     const bindHoldBtn = (el, prop) => {
       if (!el) return;
       const activeIds = new Set();
@@ -260,6 +179,8 @@ export class InputController {
       });
     };
 
+    bindHoldBtn(leftBtn, 'left');
+    bindHoldBtn(rightBtn, 'right');
     bindHoldBtn(gasBtn, 'gas');
     bindHoldBtn(driftBtn, 'drift');
     bindHoldBtn(brakeBtn, 'brake');
@@ -283,7 +204,8 @@ export class InputController {
   }
 
   resetTouch() {
-    this.touch.steerValue = 0;
+    this.touch.left = false;
+    this.touch.right = false;
     this.touch.gas = false;
     this.touch.brake = false;
     this.touch.drift = false;
@@ -297,19 +219,18 @@ export class InputController {
       const kbRight = this.keys.has('ArrowRight') || this.keys.has('KeyD');
       const kbDrift = this.keys.has('Space');
 
-      // When touch controls are visible & Auto-Gas is ON, car accelerates automatically unless braking!
       const autoThrottle =
         this.touchVisible && this.autoGas && !this.touch.brake && !kbDown ? 1 : 0;
 
       const up = kbUp || this.touch.gas || autoThrottle > 0;
       const down = kbDown || this.touch.brake;
-      const kbSteer = (kbRight ? 1 : 0) - (kbLeft ? 1 : 0);
-      const steer = kbSteer !== 0 ? kbSteer : this.touch.steerValue;
+      const left = kbLeft || this.touch.left;
+      const right = kbRight || this.touch.right;
       const drift = kbDrift || this.touch.drift;
 
       return {
         throttle: down ? -1 : up ? 1 : 0,
-        steer,
+        steer: (right ? 1 : 0) - (left ? 1 : 0),
         drift,
       };
     }
