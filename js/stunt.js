@@ -123,6 +123,7 @@ export function drawPilkkoLotGround(ctx) {
 export class StuntManager {
   constructor() {
     this.active = false;
+    this.freePlay = false;
     this.course = null;
     this.cones = [];
     this.gates = [];
@@ -136,6 +137,7 @@ export class StuntManager {
 
   reset() {
     this.active = false;
+    this.freePlay = false;
     this.course = null;
     this.cones = [];
     this.gates = [];
@@ -145,6 +147,56 @@ export class StuntManager {
     this.finished = false;
     this.finalTime = 0;
     this.startSpawn = null;
+  }
+
+  /**
+   * Populates Pilkon K-Citymarket parking lot with interactive knockable slalom & drift cones
+   * during Freemode too, so visiting Pilkko in open-world always has traffic cones to weave through!
+   */
+  setupFreePlayCones() {
+    this.reset();
+    this.active = true;
+    this.freePlay = true;
+
+    const addCone = (lx, ly) => {
+      const p = lotToWorld(lx, ly);
+      this.cones.push({
+        x: p.x,
+        y: p.y,
+        vx: 0,
+        vy: 0,
+        knocked: false,
+        tilt: 0,
+        spin: 0,
+        rot: Math.random() * Math.PI * 2,
+      });
+    };
+
+    // Border safety cones around the parking lot
+    for (let x = -72; x <= 72; x += 20) {
+      addCone(x, -46);
+      addCone(x, 46);
+    }
+
+    // Center slalom row along the main aisle (fun straight weave!)
+    for (let x = -54; x <= 54; x += 13.5) {
+      addCone(x, 0);
+    }
+
+    // North & south chicane pairs
+    for (let x = -46; x <= 46; x += 23) {
+      addCone(x, -22);
+      addCone(x + 8, -30);
+      addCone(x, 22);
+      addCone(x + 8, 30);
+    }
+
+    // Two circular drift-donut cone rings on the east & west sides
+    for (const cx of [-34, 34]) {
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+        addCone(cx + Math.cos(a) * 8.5, Math.sin(a) * 8.5 + (cx < 0 ? 18 : -18));
+      }
+    }
   }
 
   startCourse(courseId) {
@@ -274,7 +326,7 @@ export class StuntManager {
 
   update(dt, players, sound, onEvent, onFinish) {
     if (!this.active || this.finished) return;
-    this.elapsed += dt;
+    if (!this.freePlay) this.elapsed += dt;
 
     // 1. Update cone physics & collisions against cars!
     for (let i = 0; i < this.cones.length; i++) {
@@ -297,10 +349,10 @@ export class StuntManager {
         const dx = cone.x - car.x;
         const dy = cone.y - car.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < CONFIG.CAR_RADIUS + 0.55) {
+        if (dist < CONFIG.CAR_RADIUS + 0.75) {
           const nx = dist > 0.01 ? dx / dist : Math.cos(car.angle);
           const ny = dist > 0.01 ? dy / dist : Math.sin(car.angle);
-          const kick = Math.max(9, car.speed * 1.35);
+          const kick = Math.max(9, car.speed * 1.25);
           cone.vx = car.vx * 0.8 + nx * kick;
           cone.vy = car.vy * 0.8 + ny * kick;
           cone.spin = (Math.random() < 0.5 ? 1 : -1) * (8 + Math.random() * 8);
@@ -309,11 +361,15 @@ export class StuntManager {
             cone.knocked = true;
             this.knockedCount++;
             sound.playConeHit();
-            onEvent?.(`⚠️ Kartio kaatui! (+1.5s sakko)`, 0.12);
+            if (!this.freePlay) {
+              onEvent?.(`⚠️ Kartio kaatui! (+1.5s sakko)`, 0.12);
+            }
           }
         }
       }
     }
+
+    if (this.freePlay) return;
 
     // 2. Check active gate passage
     const gate = this.gates[this.nextGateIdx];

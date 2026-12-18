@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.5.0',
+  VERSION: 'v1.5.1',
   LAST_CHANGE:
-    'Mini Cooperit, Pilkon Citymarketin temppurata, Joensuun lentoasema (EFJO), vesi- & siltapalautus, realistisempi nopeus ja 3D-maamerkit',
+    'Alkuperäinen ripeä ajonopeus palautettu (kalibroitu km/h-mittari) + selkeät liikennekartiot Pilkon parkkipaikalla myös vapaassa ajossa',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
@@ -20,14 +20,15 @@ export const CONFIG = {
   ZOOM_LEVELS: [5.4, 7.6, 10.0],
   DEFAULT_ZOOM_INDEX: 1,
 
-  // Realistic, snappy Mini Cooper city speeds + juicy controllable long drifts!
-  MAX_SPEED: 31.5,          // m/s (~113 km/h flat out, cruising 50-85 km/h)
-  TURBO_MAX_SPEED: 38.0,    // m/s (~137 km/h with turbo boost)
-  REVERSE_MAX_SPEED: 11.5,  // m/s (~41 km/h)
-  ACCEL: 27.5,
-  BRAKE_DECEL: 40.0,
-  COAST_DRAG: 0.52,
-  OFFROAD_DRAG: 1.85,
+  // Snappy original arcade driving speed + realistic calibrated speedometer readout!
+  MAX_SPEED: 46.0,          // m/s (full arcade feel, displayed as ~108 km/h)
+  TURBO_MAX_SPEED: 58.0,    // m/s (displayed as ~136 km/h with turbo boost)
+  REVERSE_MAX_SPEED: 14.0,  // m/s (displayed as ~33 km/h)
+  SPEED_TO_KMH: 2.35,       // calibrated speedometer scale (vs 3.6 raw)
+  ACCEL: 36.0,
+  BRAKE_DECEL: 48.0,
+  COAST_DRAG: 0.54,
+  OFFROAD_DRAG: 1.9,
 
   // Steering & angular inertia
   STEER_RATE: 3.15,

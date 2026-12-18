@@ -629,10 +629,13 @@ class GameApp {
       const isShortScreen = window.innerHeight < 560 || window.innerWidth < 700;
       this._setMapSize(is2P || isShortScreen ? 0 : 1);
 
+      // Populate Pilkon Citymarket parking lot with interactive slalom cones in Freemode too!
+      this.stunt.setupFreePlayCones();
+
       const zone = CONFIG.SPAWN_ZONES[this.selectedSpawnIdx];
       const spawn =
         zone.id === 'pilkko'
-          ? { x: CONFIG.PILKKO_LOT.x, y: CONFIG.PILKKO_LOT.y, angle: CONFIG.PILKKO_LOT.angle }
+          ? { x: CONFIG.PILKKO_LOT.x - 58, y: CONFIG.PILKKO_LOT.y + 18, angle: CONFIG.PILKKO_LOT.angle }
           : zone.id === 'lentoasema'
           ? { x: -7700, y: -6260, angle: -0.95 }
           : this.world.getNearestRoadSpawn(zone.x, zone.y);
@@ -830,11 +833,11 @@ class GameApp {
 
     if (this.players.length === 2) {
       const [p1, p2] = this.players;
-      this.ui.p1Speed.textContent = Math.round(p1.speed * 3.6);
+      this.ui.p1Speed.textContent = Math.round(p1.speed * CONFIG.SPEED_TO_KMH);
       this.ui.p1Oil.textContent = p1.oilCount;
       this.ui.p1Missile.textContent = p1.missileCount;
 
-      this.ui.p2Speed.textContent = Math.round(p2.speed * 3.6);
+      this.ui.p2Speed.textContent = Math.round(p2.speed * CONFIG.SPEED_TO_KMH);
       this.ui.p2Oil.textContent = p2.oilCount;
       this.ui.p2Missile.textContent = p2.missileCount;
 
@@ -863,7 +866,7 @@ class GameApp {
     }
 
     // 1-Player HUD
-    const kmh = Math.round(p.speed * 3.6);
+    const kmh = Math.round(p.speed * CONFIG.SPEED_TO_KMH);
     const limit = p.speedLimit || 50;
     this.ui.hudSpeed.textContent = kmh;
     this.ui.hudSpeedSign.textContent = limit;
@@ -1075,7 +1078,7 @@ class GameApp {
       (msg, shake) => this.showToast(msg, shake, 0)
     );
 
-    if (this.mode === 'stunt') {
+    if (this.stunt.active) {
       this.stunt.update(
         dt,
         this.players,
@@ -1140,7 +1143,7 @@ class GameApp {
           renderPlayers,
           this.elapsedTime,
           this.mode === 'free' ? this.police.bustedProgress : 0,
-          this.mode === 'stunt' ? this.stunt : null
+          this.stunt.active ? this.stunt : null
         );
         // Throttle radar minimap redraw to 15 FPS (every 4th frame) for silky 60 FPS in 2P & iPhone!
         if (this.state !== 'menu' && this.state !== 'loading' && this.frameCount % 4 === 0) {

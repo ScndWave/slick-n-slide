@@ -265,7 +265,7 @@ export class Renderer {
     if (track) {
       this._drawTrackOverlay(ctx, track, focusCar, timeSec);
     }
-    if (stunt && stunt.active) {
+    if (stunt && stunt.active && !stunt.freePlay) {
       this._drawStuntGroundOverlay(ctx, stunt, timeSec);
     }
 
@@ -340,7 +340,7 @@ export class Renderer {
     const guideTarget =
       track && focusCar && !focusCar.finished
         ? track.checkpoints[focusCar.nextCheckpoint]
-        : stunt && stunt.active && !stunt.finished && focusCar
+        : stunt && stunt.active && !stunt.freePlay && !stunt.finished && focusCar
         ? stunt.gates[stunt.nextGateIdx]
         : null;
 
@@ -789,17 +789,17 @@ export class Renderer {
   }
 
   /**
-   * Renders interactive 3D orange-and-white traffic cones on Pilkon Citymarket parking lot!
+   * Renders bold, highly visible 3D orange-and-white traffic cones on Pilkon Citymarket parking lot!
    */
   _drawStuntCones3D(ctx, stunt, proj, minX, minY, maxX, maxY) {
     const vp = proj.vp;
-    const baseR = Math.max(3.5, proj.zoom * 0.55);
+    const baseR = Math.max(5.5, proj.zoom * 0.85);
 
     for (let i = 0; i < stunt.cones.length; i++) {
       const c = stunt.cones[i];
-      if (c.x < minX - 10 || c.x > maxX + 10 || c.y < minY - 10 || c.y > maxY + 10) continue;
+      if (c.x < minX - 12 || c.x > maxX + 12 || c.y < minY - 12 || c.y > maxY + 12) continue;
       const bPos = this._worldToScreen(c.x, c.y, 0, proj);
-      if (bPos.x < vp.x - 20 || bPos.x > vp.x + vp.w + 20 || bPos.y < vp.y - 20 || bPos.y > vp.y + vp.h + 20) {
+      if (bPos.x < vp.x - 24 || bPos.x > vp.x + vp.w + 24 || bPos.y < vp.y - 24 || bPos.y > vp.y + vp.h + 24) {
         continue;
       }
 
@@ -809,50 +809,77 @@ export class Renderer {
         ctx.translate(bPos.x, bPos.y);
         ctx.rotate(c.rot);
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(-baseR * 1.1, -baseR * 0.55, baseR * 0.5, baseR * 1.1);
-        ctx.fillStyle = '#f97316';
+        ctx.fillRect(-baseR * 1.15, -baseR * 0.58, baseR * 0.52, baseR * 1.16);
+        ctx.fillStyle = '#ff6b00';
         ctx.beginPath();
-        ctx.moveTo(-baseR * 0.6, -baseR * 0.55);
-        ctx.lineTo(baseR * 1.4, 0);
-        ctx.lineTo(-baseR * 0.6, baseR * 0.55);
+        ctx.moveTo(-baseR * 0.65, -baseR * 0.58);
+        ctx.lineTo(baseR * 1.5, 0);
+        ctx.lineTo(-baseR * 0.65, baseR * 0.58);
         ctx.closePath();
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = Math.max(1.8, baseR * 0.3);
         ctx.beginPath();
-        ctx.moveTo(baseR * 0.1, -baseR * 0.34);
-        ctx.lineTo(baseR * 0.1, baseR * 0.34);
+        ctx.moveTo(baseR * 0.12, -baseR * 0.36);
+        ctx.lineTo(baseR * 0.12, baseR * 0.36);
         ctx.stroke();
         ctx.restore();
         continue;
       }
 
-      // Upright 3D orange traffic cone!
-      const tip = this._worldToScreen(c.x, c.y, proj.isChase ? 1.65 : 0.8, proj);
-      const mid = this._worldToScreen(c.x, c.y, proj.isChase ? 0.95 : 0.45, proj);
-
-      // Black square base
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(bPos.x - baseR, bPos.y - baseR * 0.6, baseR * 2, baseR * 1.2);
-
-      // Orange cone body
-      ctx.fillStyle = '#f97316';
-      ctx.strokeStyle = '#9a3412';
-      ctx.lineWidth = 0.8;
+      // Soft ground shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
       ctx.beginPath();
-      ctx.moveTo(bPos.x - baseR * 0.78, bPos.y);
+      ctx.ellipse(bPos.x + baseR * 0.32, bPos.y + baseR * 0.25, baseR * 1.1, baseR * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Black heavy rubber base
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(bPos.x - baseR, bPos.y - baseR * 0.62, baseR * 2, baseR * 1.24);
+
+      if (!proj.isChase) {
+        // Crisp 2D top-down traffic cone (vibrant orange ring + white reflective collar + center dot)
+        ctx.fillStyle = '#ff6b00';
+        ctx.beginPath();
+        ctx.arc(bPos.x, bPos.y, baseR * 0.82, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.6, baseR * 0.26);
+        ctx.beginPath();
+        ctx.arc(bPos.x, bPos.y, baseR * 0.46, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ff6b00';
+        ctx.beginPath();
+        ctx.arc(bPos.x, bPos.y, baseR * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+
+      // Upright 3D orange traffic cone!
+      const tip = this._worldToScreen(c.x, c.y, 2.35, proj);
+      const mid1 = this._worldToScreen(c.x, c.y, 1.55, proj);
+      const mid2 = this._worldToScreen(c.x, c.y, 0.85, proj);
+
+      // Vibrant orange cone body
+      ctx.fillStyle = '#ff6b00';
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(bPos.x - baseR * 0.82, bPos.y + baseR * 0.08);
       ctx.lineTo(tip.x, tip.y);
-      ctx.lineTo(bPos.x + baseR * 0.78, bPos.y);
+      ctx.lineTo(bPos.x + baseR * 0.82, bPos.y + baseR * 0.08);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // White reflective stripe around cone middle
+      // Twin crisp white reflective bands
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(1.6, baseR * 0.36);
+      ctx.lineWidth = Math.max(1.8, baseR * 0.34);
       ctx.beginPath();
-      ctx.moveTo(mid.x - baseR * 0.38, mid.y);
-      ctx.lineTo(mid.x + baseR * 0.38, mid.y);
+      ctx.moveTo(mid1.x - baseR * 0.28, mid1.y);
+      ctx.lineTo(mid1.x + baseR * 0.28, mid1.y);
+      ctx.moveTo(mid2.x - baseR * 0.54, mid2.y);
+      ctx.lineTo(mid2.x + baseR * 0.54, mid2.y);
       ctx.stroke();
     }
   }

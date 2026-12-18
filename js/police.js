@@ -199,8 +199,8 @@ export class PoliceSystem {
       }
     }
 
-    // 3. Traffic Law Monitoring (gentle at first -> grows with repeated offenses)
-    const kmh = playerCar.speed * 3.6;
+    // 3. Traffic Law Monitoring (uses calibrated speedometer km/h so HUD & police match!)
+    const kmh = playerCar.speed * CONFIG.SPEED_TO_KMH;
     const limit = playerCar.speedLimit || 50;
     const over = kmh - limit;
 
