@@ -109,6 +109,42 @@ export class ParticleSystem {
     this.spawnSparks(x, y, 16);
   }
 
+  spawnWaterSplash(x, y) {
+    // Expanding white/cyan water ripple rings
+    for (let r = 0; r < 2; r++) {
+      this.particles.push({
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        size: 1.4 + r * 1.1,
+        grow: 14 + r * 5,
+        life: 0,
+        maxLife: 0.75 + r * 0.25,
+        color: r === 0 ? '#e0f2fe' : '#38bdf8',
+        kind: 'ring',
+      });
+    }
+    // Splash droplets
+    for (let i = 0; i < 20; i++) {
+      if (this.particles.length >= this.maxParticles) break;
+      const a = Math.random() * Math.PI * 2;
+      const spd = 3 + Math.random() * 11;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 1.2,
+        y: y + (Math.random() - 0.5) * 1.2,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: 0.55 + Math.random() * 0.7,
+        grow: 0.6,
+        life: 0,
+        maxLife: 0.45 + Math.random() * 0.35,
+        color: i % 2 === 0 ? '#bae6fd' : '#ffffff',
+        kind: 'smoke',
+      });
+    }
+  }
+
   update(dt) {
     for (let i = this.skids.length - 1; i >= 0; i--) {
       const s = this.skids[i];

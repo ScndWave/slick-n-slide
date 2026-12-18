@@ -34,16 +34,16 @@ export function resolveWorldCollisions(
   particles,
   sound,
   onPlayerImpact,
-  onPlayerCarHit
+  onPlayerCarHit,
+  onHazardEvent
 ) {
   const r = CONFIG.CAR_RADIUS;
 
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i];
-    const prevX = car.x;
-    const prevY = car.y;
+    if (car.hazardState) continue;
 
-    // 1. Shrunk building collisions (exact real-world spots, plenty of wide street clearance!)
+    // 1. Shrunk building collisions
     const bHit = world.resolveBuildingCollision(car.x, car.y, r);
     if (bHit.hit) {
       car.x = bHit.x;
@@ -55,11 +55,11 @@ export function resolveWorldCollisions(
         car.vy -= 1.35 * vn * bHit.ny;
         car.vx *= 0.85;
         car.vy *= 0.85;
-        if (impact > 7) {
+        if (impact > 6) {
           particles.spawnSparks(car.x - bHit.nx * r, car.y - bHit.ny * r, 7);
           if (car.role === 'player') {
-            sound.playCollision(Math.min(1, impact / 28));
-            onPlayerImpact?.(Math.min(0.85, impact / 30));
+            sound.playCollision(Math.min(1, impact / 22));
+            onPlayerImpact?.(Math.min(0.85, impact / 24));
           }
         }
       }
@@ -83,11 +83,11 @@ export function resolveWorldCollisions(
             car.vy -= 1.45 * vn * hit.ny;
             car.vx *= 0.82;
             car.vy *= 0.82;
-            if (impact > 6) {
+            if (impact > 5.5) {
               particles.spawnSparks(car.x - hit.nx * r, car.y - hit.ny * r, 6);
               if (car.role === 'player') {
-                sound.playCollision(Math.min(1, impact / 25));
-                onPlayerImpact?.(Math.min(0.75, impact / 28));
+                sound.playCollision(Math.min(1, impact / 22));
+                onPlayerImpact?.(Math.min(0.75, impact / 24));
               }
             }
           }
@@ -95,16 +95,11 @@ export function resolveWorldCollisions(
       }
     }
 
-    // 3. Water riverbank guard (if NOT on a bridge!)
-    if (!car.onBridge && world.isInWater(car.x, car.y)) {
-      const dx = prevX - car.x;
-      const dy = prevY - car.y;
-      const d = Math.hypot(dx, dy) || 1;
-      car.x = prevX + (dx / d) * 1.3;
-      car.y = prevY + (dy / d) * 1.3;
-      car.vx = -car.vx * 0.45;
-      car.vy = -car.vy * 0.45;
-      if (car.role === 'player') sound.playCollision(0.45);
+    // 3. Bridge drop-off & Water splash with automatic respawn back to road!
+    if (car.wasOnBridge && !car.onBridge && !car.onRoad) {
+      car.enterBridgeFall(particles, sound, onHazardEvent);
+    } else if (!car.onBridge && world.isInWater(car.x, car.y)) {
+      car.enterWater(particles, sound, onHazardEvent);
     }
   }
 

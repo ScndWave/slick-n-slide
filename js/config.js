@@ -1,44 +1,51 @@
 export const CONFIG = {
+  VERSION: 'v1.5.0',
+  LAST_CHANGE:
+    'Mini Cooperit, Pilkon Citymarketin temppurata, Joensuun lentoasema (EFJO), vesi- & siltapalautus, realistisempi nopeus ja 3D-maamerkit',
+
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
   WORLD_ORIGIN_LON: 29.7636,
   SECTOR_SIZE: 1800,
   BUILDING_SHRINK: 0.64,
 
-  // Balanced wide arcade roads (~22-27m wide) + nimble car for sweeping drifts
+  // Balanced wide arcade roads (~22-27m wide) + classic bulldog Mini Cooper proportions!
   ROAD_WIDTH_SCALE: 2.08,
   MIN_ROAD_WIDTH: 10.8,
-  CAR_LENGTH: 4.1,
-  CAR_WIDTH: 2.1,
-  CAR_RADIUS: 1.45,
+  CAR_LENGTH: 3.85,
+  CAR_WIDTH: 2.15,
+  CAR_RADIUS: 1.4,
 
   // Camera zoom presets (pixels per meter)
-  ZOOM_LEVELS: [5.2, 7.2, 9.6],
+  ZOOM_LEVELS: [5.4, 7.6, 10.0],
   DEFAULT_ZOOM_INDEX: 1,
 
-  // Smooth, controllable long-slide arcade drift physics
-  MAX_SPEED: 46,            // m/s (~166 km/h)
-  TURBO_MAX_SPEED: 58,      // m/s (~209 km/h)
-  REVERSE_MAX_SPEED: 14,
-  ACCEL: 36,
-  BRAKE_DECEL: 48,
-  COAST_DRAG: 0.54,
-  OFFROAD_DRAG: 1.9,
+  // Realistic, snappy Mini Cooper city speeds + juicy controllable long drifts!
+  MAX_SPEED: 31.5,          // m/s (~113 km/h flat out, cruising 50-85 km/h)
+  TURBO_MAX_SPEED: 38.0,    // m/s (~137 km/h with turbo boost)
+  REVERSE_MAX_SPEED: 11.5,  // m/s (~41 km/h)
+  ACCEL: 27.5,
+  BRAKE_DECEL: 40.0,
+  COAST_DRAG: 0.52,
+  OFFROAD_DRAG: 1.85,
 
   // Steering & angular inertia
-  STEER_RATE: 3.1,
-  DRIFT_STEER_RATE: 3.5,
-  ANG_ACCEL: 14.0,
-  ALIGN_TORQUE: 2.4,
+  STEER_RATE: 3.15,
+  DRIFT_STEER_RATE: 3.55,
+  ANG_ACCEL: 14.2,
+  ALIGN_TORQUE: 2.45,
 
   // Tire lateral grip
   GRIP_LATERAL: 7.4,
-  DRIFT_LATERAL: 1.5,
-  DRIFT_ENTRY_LATERAL: 1.1,
-  DRIFT_HOLD_TIME: 0.58,
-  DRIFT_SPEED_KEEP: 0.12,
+  DRIFT_LATERAL: 1.48,
+  DRIFT_ENTRY_LATERAL: 1.08,
+  DRIFT_HOLD_TIME: 0.6,
+  DRIFT_SPEED_KEEP: 0.1,
   DRIFT_THRUST_BOOST: 1.18,
   OIL_SLIP_DURATION: 0.55,
+
+  // Water & Bridge fall recovery
+  HAZARD_RESPAWN_TIME: 2.2,
 
   // Weapons
   INITIAL_OIL: 3,
@@ -48,7 +55,7 @@ export const CONFIG = {
   OIL_RADIUS: 3.0,
   OIL_LIFETIME: 20,
   OIL_COOLDOWN: 0.85,
-  MISSILE_SPEED: 78,
+  MISSILE_SPEED: 64,
   MISSILE_LIFETIME: 3.0,
   MISSILE_COOLDOWN: 0.9,
   MISSILE_TURN_RATE: 2.1,
@@ -58,49 +65,71 @@ export const CONFIG = {
   SPINOUT_MISSILE_DURATION: 0.78,
   TURBO_DURATION: 1.55,
 
-  // Fair, progressive, escapable GTA Finnish Police system!
-  POLICE_SPEED_GRACE_KMH: 28,
-  POLICE_EXTREME_SPEED_GRACE: 52,
-  STOP_SIGN_VIOLATION_KMH: 52,
-  POLICE_BUST_TIME: 2.5,       // seconds boxed/stopped to complete pull-over/arrest
-  POLICE_ESCAPE_TIME: 7.5,     // seconds out of sight to cleanly escape!
+  // Fair, progressive GTA Finnish Police calibrated to realistic speeds!
+  POLICE_SPEED_GRACE_KMH: 18,
+  POLICE_EXTREME_SPEED_GRACE: 34,
+  STOP_SIGN_VIOLATION_KMH: 36,
+  POLICE_BUST_TIME: 2.5,
+  POLICE_ESCAPE_TIME: 7.5,
   POLICE_MAX_STARS: 5,
-  // Progressive police pursuit speeds (ALWAYS slower than player's full speed + turbo!)
   POLICE_STAR_SPECS: [
     null,
-    { maxCruisers: 1, speedMult: 0.72, sightRange: 115, label: 'PYSÄYTYS' },
-    { maxCruisers: 2, speedMult: 0.79, sightRange: 130, label: 'TAKAA-AJO' },
-    { maxCruisers: 3, speedMult: 0.84, sightRange: 145, label: 'TEHOETSIINTÄ' },
-    { maxCruisers: 4, speedMult: 0.88, sightRange: 155, label: 'SUURHÄLYTYS' },
-    { maxCruisers: 4, speedMult: 0.91, sightRange: 165, label: 'ERIKOISYKSIKKÖ' },
+    { maxCruisers: 1, speedMult: 0.74, sightRange: 110, label: 'PYSÄYTYS' },
+    { maxCruisers: 2, speedMult: 0.8, sightRange: 125, label: 'TAKAA-AJO' },
+    { maxCruisers: 3, speedMult: 0.85, sightRange: 140, label: 'TEHOETSIINTÄ' },
+    { maxCruisers: 4, speedMult: 0.89, sightRange: 150, label: 'SUURHÄLYTYS' },
+    { maxCruisers: 4, speedMult: 0.92, sightRange: 160, label: 'ERIKOISYKSIKKÖ' },
   ],
 
   DIFFICULTIES: {
-    easy: { id: 'easy', label: 'Helppo', speedMult: 0.74, cornerSpeedMult: 0.78, weaponRate: 0.3, rubberBandSlow: 0.86 },
-    normal: { id: 'normal', label: 'Normaali', speedMult: 0.86, cornerSpeedMult: 0.88, weaponRate: 0.7, rubberBandSlow: 0.92 },
+    easy: { id: 'easy', label: 'Helppo', speedMult: 0.75, cornerSpeedMult: 0.78, weaponRate: 0.3, rubberBandSlow: 0.86 },
+    normal: { id: 'normal', label: 'Normaali', speedMult: 0.87, cornerSpeedMult: 0.88, weaponRate: 0.7, rubberBandSlow: 0.92 },
     hard: { id: 'hard', label: 'Vaikea', speedMult: 0.97, cornerSpeedMult: 0.98, weaponRate: 1.25, rubberBandSlow: 0.99 },
   },
 
+  // Pilkon K-Citymarket parking lot (real Joensuu Pilkko Linjatie coordinates!)
+  PILKKO_LOT: {
+    x: -2935,
+    y: -3015,
+    w: 170,
+    h: 110,
+    angle: -0.34,
+  },
+
+  // Joensuu Airport (EFJO) aligned to exact OSM Lentoasemantie, Apron & Runway 10/28!
+  AIRPORT: {
+    gateX: -7680,
+    gateY: -6345,
+    apronX: -7610,
+    apronY: -6415,
+    runwayX: -7470,
+    runwayY: -6675,
+    angle: 0.356,
+  },
+
+  // Unified Joensuu starting neighborhoods (all connected in ONE continuous map!)
   SPAWN_ZONES: [
-    { id: 'keskusta', name: 'Keskusta', subtitle: 'Tori, Ruutukaava & Pielisjoki', x: 0, y: 0 },
+    { id: 'keskusta', name: 'Keskusta', subtitle: 'Tori, Kaupungintalo & Pielisjoki', x: 0, y: 0 },
+    { id: 'pilkko', name: 'Pilkon Citymarket', subtitle: 'Parkkipaikka & temppualue', x: -2935, y: -3015 },
     { id: 'marjala', name: 'Marjala', subtitle: 'Aurinkokatu, kanava & ABC', x: -5020, y: -3430 },
-    { id: 'noljakka', name: 'Noljakka', subtitle: 'Marjalantie & Noljakankaari', x: -2850, y: -1780 },
+    { id: 'lentoasema', name: '✈️ Lentoasema', subtitle: 'Joensuu EFJO • Portti & koneet', x: -7700, y: -6260 },
     { id: 'rantakyla', name: 'Rantakylä', subtitle: 'Itä-Joensuu & Utra', x: 2780, y: -2110 },
     { id: 'niinivaara', name: 'Niinivaara', subtitle: 'Mäki, Sirkkala & Karsikko', x: 1610, y: 550 },
-    { id: 'penttila', name: 'Penttilä', subtitle: 'Penttilänranta & Suvantosilta', x: 430, y: 720 },
   ],
 
+  // Classic Mini Cooper color palettes (body + contrast floating roof + bonnet stripes!)
   CAR_COLORS: [
-    { id: 'red', name: 'Punainen', body: '#ff3b30', stripe: '#ffd60a', dark: '#a81814' },
-    { id: 'cyan', name: 'Turkoosi', body: '#06b6d4', stripe: '#f8fafc', dark: '#0e7490' },
-    { id: 'yellow', name: 'Keltainen', body: '#facc15', stripe: '#111827', dark: '#a16207' },
-    { id: 'lime', name: 'Vihreä', body: '#22c55e', stripe: '#ffffff', dark: '#15803d' },
-    { id: 'purple', name: 'Violetti', body: '#a855f7', stripe: '#fde047', dark: '#6b21a8' },
-    { id: 'orange', name: 'Oranssi', body: '#f97316', stripe: '#1e293b', dark: '#c2410c' },
+    { id: 'red', name: 'Chili Red', body: '#dc2626', roof: '#f8fafc', stripe: '#f8fafc', dark: '#991b1b' },
+    { id: 'green', name: 'British Racing Green', body: '#15803d', roof: '#f8fafc', stripe: '#f8fafc', dark: '#14532d' },
+    { id: 'cyan', name: 'Island Blue', body: '#0284c7', roof: '#f8fafc', stripe: '#f8fafc', dark: '#075985' },
+    { id: 'yellow', name: 'Volcanic Yellow', body: '#eab308', roof: '#111827', stripe: '#111827', dark: '#a16207' },
+    { id: 'orange', name: 'Solaris Orange', body: '#ea580c', roof: '#111827', stripe: '#111827', dark: '#9a3412' },
+    { id: 'purple', name: 'Midnight Purple', body: '#7e22ce', roof: '#f8fafc', stripe: '#fde047', dark: '#581c87' },
   ],
 
   POLICE_COLOR: {
     body: '#f8fafc',
+    roof: '#f8fafc',
     stripe: '#1d4ed8',
     dark: '#1e3a8a',
   },
@@ -114,12 +143,12 @@ export const CONFIG = {
   ],
 
   TRAFFIC_COLORS: [
-    { body: '#64748b', stripe: '#94a3b8', dark: '#334155' },
-    { body: '#cbd5e1', stripe: '#e2e8f0', dark: '#64748b' },
-    { body: '#3b82f6', stripe: '#93c5fd', dark: '#1d4ed8' },
-    { body: '#14b8a6', stripe: '#5eead4', dark: '#0f766e' },
-    { body: '#eab308', stripe: '#fef08a', dark: '#854d0e' },
-    { body: '#e11d48', stripe: '#fda4af', dark: '#881337' },
+    { body: '#64748b', roof: '#e2e8f0', stripe: '#94a3b8', dark: '#334155' },
+    { body: '#cbd5e1', roof: '#1e293b', stripe: '#e2e8f0', dark: '#64748b' },
+    { body: '#2563eb', roof: '#f8fafc', stripe: '#93c5fd', dark: '#1d4ed8' },
+    { body: '#0d9488', roof: '#f8fafc', stripe: '#5eead4', dark: '#115e59' },
+    { body: '#ca8a04', roof: '#111827', stripe: '#fef08a', dark: '#854d0e' },
+    { body: '#be123c', roof: '#f8fafc', stripe: '#fda4af', dark: '#881337' },
   ],
 
   PALETTE: {

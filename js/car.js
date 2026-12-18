@@ -1,4 +1,6 @@
 import { CONFIG } from './config.js';
+import { isInsidePilkkoLot } from './stunt.js';
+import { isInsideAirportTarmac } from './landmarks3d.js';
 
 function angleDiff(a, b) {
   let d = b - a;
@@ -47,6 +49,16 @@ export class Car {
     this.oilSlipTimer = 0;
     this.oilImmunityTimer = 0;
 
+    // Water & Bridge Fall recovery state!
+    this.hazardState = null; // null | 'water' | 'bridge_fall'
+    this.hazardTimer = 0;
+    this.fallZ = 0;          // vertical offset in 3D (drops negative when falling off bridge!)
+    this.fallVz = 0;
+    this.wasOnBridge = false;
+    this.safeSaveTimer = 0;
+    this.respawnGraceTimer = 0;
+    this.lastSafePos = { x: this.x, y: this.y, angle: this.angle };
+
     // Surface & road rules state
     this.onRoad = true;
     this.onBridge = false;
@@ -84,7 +96,7 @@ export class Car {
     this.trafficEdge = null;
     this.trafficForward = true;
     this.trafficPtIdx = 1;
-    this.trafficTargetSpeed = 12 + Math.random() * 6;
+    this.trafficTargetSpeed = 10 + Math.random() * 5;
   }
 
   getRearWheels() {
@@ -104,22 +116,73 @@ export class Car {
     };
   }
 
+  enterWater(particles, sound, onEvent) {
+    if (this.hazardState || this.respawnGraceTimer > 0) return;
+    this.hazardState = 'water';
+    this.hazardTimer = CONFIG.HAZARD_RESPAWN_TIME;
+    this.fallZ = -0.55;
+    this.fallVz = 0;
+    this.driftComboScore = 0;
+    this.driftComboTimer = 0;
+    particles.spawnWaterSplash(this.x, this.y);
+    if (this.role === 'player') {
+      sound.playSplash();
+      onEvent?.('🌊 VEDESSÄ! Palautetaan takaisin tielle...', 0.4);
+    }
+  }
+
+  enterBridgeFall(particles, sound, onEvent) {
+    if (this.hazardState || this.respawnGraceTimer > 0) return;
+    this.hazardState = 'bridge_fall';
+    this.hazardTimer = CONFIG.HAZARD_RESPAWN_TIME;
+    this.fallZ = 0;
+    this.fallVz = -3.5;
+    this.angVel = (Math.random() < 0.5 ? 1 : -1) * 4.5;
+    this.driftComboScore = 0;
+    this.driftComboTimer = 0;
+    if (this.role === 'player') {
+      sound.playCollision(0.6);
+      onEvent?.('🌉 PUTOSIT SILLALTA! Palautetaan takaisin tielle...', 0.55);
+    }
+  }
+
+  _respawnToRoad(world) {
+    const safe = this.lastSafePos || world.getNearestRoadSpawn(this.x, this.y);
+    this.x = safe.x;
+    this.y = safe.y;
+    this.angle = safe.angle;
+    this.vx = 0;
+    this.vy = 0;
+    this.speed = 0;
+    this.angVel = 0;
+    this.hazardState = null;
+    this.hazardTimer = 0;
+    this.fallZ = 0;
+    this.fallVz = 0;
+    this.wasOnBridge = false;
+    this.spinoutTimer = 0;
+    this.oilSlipTimer = 0;
+    this.respawnGraceTimer = 1.6;
+    this.prevRearLeft = null;
+    this.prevRearRight = null;
+  }
+
   triggerOilSlip(dir = null) {
-    if (this.oilSlipTimer > 0.15 || this.spinoutTimer > 0.15) return;
+    if (this.oilSlipTimer > 0.15 || this.spinoutTimer > 0.15 || this.hazardState) return;
     const kickDir = dir || (this.lateralSpeed >= 0 ? 1 : -1);
     this.oilSlipTimer = CONFIG.OIL_SLIP_DURATION;
     this.angVel = kickDir * 5.2;
     const perpX = -Math.sin(this.angle) * kickDir;
     const perpY = Math.cos(this.angle) * kickDir;
-    this.vx += perpX * 6.0;
-    this.vy += perpY * 6.0;
+    this.vx += perpX * 5.2;
+    this.vy += perpY * 5.2;
   }
 
   triggerSpinout(duration = CONFIG.SPINOUT_MISSILE_DURATION, dir = null) {
-    if (this.spinoutTimer > 0.2) return;
+    if (this.spinoutTimer > 0.2 || this.hazardState) return;
     this.spinoutTimer = duration;
     this.spinoutDir = dir || (Math.random() < 0.5 ? 1 : -1);
-    this.angVel = this.spinoutDir * 8.0;
+    this.angVel = this.spinoutDir * 7.8;
     this.driftComboScore = 0;
     this.driftComboTimer = 0;
   }
@@ -128,19 +191,73 @@ export class Car {
     this.turboTimer = Math.max(this.turboTimer, duration);
   }
 
-  update(dt, world, particles) {
+  update(dt, world, particles, sound) {
     if (this.oilCooldown > 0) this.oilCooldown -= dt;
     if (this.missileCooldown > 0) this.missileCooldown -= dt;
     if (this.oilImmunityTimer > 0) this.oilImmunityTimer -= dt;
     if (this.turboTimer > 0) this.turboTimer -= dt;
     if (this.oilSlipTimer > 0) this.oilSlipTimer = Math.max(0, this.oilSlipTimer - dt);
+    if (this.respawnGraceTimer > 0) this.respawnGraceTimer = Math.max(0, this.respawnGraceTimer - dt);
     if (this.role === 'police') this.sirenClock += dt * 9.5;
 
+    // Handle active Water Splash or Bridge Fall countdown -> auto-respawn back to road!
+    if (this.hazardState) {
+      this.hazardTimer -= dt;
+      if (this.hazardState === 'bridge_fall') {
+        const prevZ = this.fallZ;
+        this.fallVz -= 19.5 * dt;
+        this.fallZ = Math.max(-11.0, this.fallZ + this.fallVz * dt);
+        this.angle += this.angVel * dt;
+        this.vx *= Math.max(0, 1 - 1.4 * dt);
+        this.vy *= Math.max(0, 1 - 1.4 * dt);
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        if (prevZ > -7.0 && this.fallZ <= -7.0) {
+          particles.spawnWaterSplash(this.x, this.y);
+          if (this.role === 'player' && sound) sound.playSplash();
+        }
+      } else {
+        // Sinking/bobbing in water
+        this.vx *= Math.max(0, 1 - 4.5 * dt);
+        this.vy *= Math.max(0, 1 - 4.5 * dt);
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.fallZ = -0.65 - (CONFIG.HAZARD_RESPAWN_TIME - this.hazardTimer) * 0.38;
+        if (Math.random() < 4 * dt) {
+          particles.spawnWaterSplash(this.x, this.y);
+        }
+      }
+      this.speed = Math.hypot(this.vx, this.vy);
+      this.driftAmount = 0;
+      if (this.hazardTimer <= 0) {
+        this._respawnToRoad(world);
+      }
+      return;
+    }
+
     const surf = world.sampleRoad(this.x, this.y);
-    this.onRoad = surf.onRoad;
+    const inPilkko = isInsidePilkkoLot(this.x, this.y);
+    const inAirport = isInsideAirportTarmac(this.x, this.y);
+    this.wasOnBridge = this.onBridge;
+    this.onRoad = surf.onRoad || inPilkko || inAirport;
     this.onBridge = surf.onBridge;
-    if (surf.streetName) this.streetName = surf.streetName;
-    if (surf.speedLimit) this.speedLimit = surf.speedLimit;
+    if (inPilkko) {
+      this.streetName = 'Pilkon Citymarket (Parkki)';
+      this.speedLimit = 40;
+    } else if (inAirport) {
+      this.streetName = 'Joensuun Lentoasema (EFJO)';
+      this.speedLimit = 100;
+    } else {
+      if (surf.streetName) this.streetName = surf.streetName;
+      if (surf.speedLimit) this.speedLimit = surf.speedLimit;
+    }
+
+    // Save last safe road position (not right on a bridge edge!) for automatic water/bridge respawn
+    this.safeSaveTimer -= dt;
+    if (this.onRoad && !this.onBridge && this.safeSaveTimer <= 0 && !world.isInWater(this.x, this.y)) {
+      this.safeSaveTimer = 0.4;
+      this.lastSafePos = { x: this.x, y: this.y, angle: this.angle };
+    }
 
     const isSpinning = this.spinoutTimer > 0;
     const isOilSlip = this.oilSlipTimer > 0;
@@ -158,7 +275,9 @@ export class Car {
       const maxSpd = isTraffic
         ? this.trafficTargetSpeed
         : isPolice
-        ? (this.sirenActive ? CONFIG.MAX_SPEED * this.aiSpeedFactor : 15)
+        ? this.sirenActive
+          ? CONFIG.MAX_SPEED * this.aiSpeedFactor
+          : 12.5
         : this.turboTimer > 0
         ? CONFIG.TURBO_MAX_SPEED
         : CONFIG.MAX_SPEED * (this.role === 'ai' ? this.aiSpeedFactor : 1.0);
@@ -170,10 +289,10 @@ export class Car {
       const speedNow = Math.hypot(this.vx, this.vy);
 
       const absSlip = Math.abs(vLat);
-      if (drift && speedNow > 10) {
+      if (drift && speedNow > 8) {
         this.driftHoldTimer = CONFIG.DRIFT_HOLD_TIME;
       } else if (this.driftHoldTimer > 0) {
-        if (throttle > 0.2 && absSlip > 4.0 && speedNow > 13) {
+        if (throttle > 0.2 && absSlip > 3.2 && speedNow > 10) {
           this.driftHoldTimer = Math.max(this.driftHoldTimer - dt * 0.42, 0.22);
         } else {
           this.driftHoldTimer = Math.max(0, this.driftHoldTimer - dt);
@@ -181,14 +300,14 @@ export class Car {
       }
 
       const activeDrift =
-        !isTraffic && (drift || this.driftHoldTimer > 0 || (absSlip > 6.4 && speedNow > 16));
+        !isTraffic && (drift || this.driftHoldTimer > 0 || (absSlip > 5.0 && speedNow > 13));
 
-      const speedFactor = Math.min(1, speedNow / 7.5);
+      const speedFactor = Math.min(1, speedNow / 6.0);
       const reverseSign = vFwd >= -0.8 ? 1 : -1;
       const maxSteerRate = activeDrift ? CONFIG.DRIFT_STEER_RATE : CONFIG.STEER_RATE;
 
       let velSlip = 0;
-      if (speedNow > 4) {
+      if (speedNow > 3.5) {
         const velAngle = Math.atan2(this.vy, this.vx);
         velSlip = angleDiff(this.angle, velAngle);
       }
@@ -219,11 +338,13 @@ export class Car {
       vLat = -this.vx * sin + this.vy * cos;
 
       const accel = isTraffic
-        ? 18
+        ? 15
         : isPolice
-        ? (this.sirenActive ? CONFIG.ACCEL * 1.1 : 18)
+        ? this.sirenActive
+          ? CONFIG.ACCEL * 1.08
+          : 15
         : CONFIG.ACCEL *
-          (this.turboTimer > 0 ? 1.52 : activeDrift ? CONFIG.DRIFT_THRUST_BOOST : 1.0);
+          (this.turboTimer > 0 ? 1.48 : activeDrift ? CONFIG.DRIFT_THRUST_BOOST : 1.0);
 
       if (throttle > 0) {
         if (vFwd < -1) vFwd += CONFIG.BRAKE_DECEL * dt;
@@ -234,11 +355,11 @@ export class Car {
       }
 
       if (this.turboTimer > 0 && !isTraffic) {
-        vFwd += 20 * dt;
+        vFwd += 15 * dt;
       }
 
       const baseDrag = this.onRoad ? CONFIG.COAST_DRAG : CONFIG.OFFROAD_DRAG;
-      const driftDrag = drift && throttle <= 0 ? 0.85 : drift ? CONFIG.DRIFT_SPEED_KEEP : 0;
+      const driftDrag = drift && throttle <= 0 ? 0.8 : drift ? CONFIG.DRIFT_SPEED_KEEP : 0;
       vFwd *= Math.max(0, 1 - (baseDrag + driftDrag) * dt);
 
       if (vFwd > maxSpd) {
@@ -250,11 +371,11 @@ export class Car {
       let latGrip = CONFIG.GRIP_LATERAL;
       if (isOilSlip) {
         latGrip = 0.75;
-      } else if (drift && speedNow > 8) {
+      } else if (drift && speedNow > 6.5) {
         latGrip = CONFIG.DRIFT_ENTRY_LATERAL;
       } else if (activeDrift) {
         latGrip = CONFIG.DRIFT_LATERAL;
-      } else if (Math.abs(steer) > 0.6 && speedNow > 24 && !isTraffic) {
+      } else if (Math.abs(steer) > 0.6 && speedNow > 18 && !isTraffic) {
         latGrip = CONFIG.GRIP_LATERAL * 0.5;
       }
       if (!this.onRoad) latGrip *= 0.62;
@@ -264,12 +385,12 @@ export class Car {
       this.vx = vFwd * cos - vLat * sin;
       this.vy = vFwd * sin + vLat * cos;
 
-      if (activeDrift && Math.abs(vLat) > 4.5 && speedNow > 14) {
+      if (activeDrift && Math.abs(vLat) > 3.5 && speedNow > 11) {
         this.wasDrifting = true;
         this.driftDuration += dt;
       } else {
         if (this.wasDrifting && this.driftDuration > 1.1 && this.role === 'player' && !isOilSlip) {
-          this.triggerTurbo(Math.min(0.8, 0.32 + this.driftDuration * 0.14));
+          this.triggerTurbo(Math.min(0.75, 0.3 + this.driftDuration * 0.12));
         }
         this.wasDrifting = false;
         this.driftDuration = 0;
@@ -288,12 +409,12 @@ export class Car {
 
     const slip = Math.abs(this.lateralSpeed);
     this.driftAmount =
-      this.speed > 7 ? Math.min(1, Math.max(0, (slip - 2.6) / 11.0)) : 0;
-    if ((isSpinning || isOilSlip) && this.speed > 5) this.driftAmount = Math.max(this.driftAmount, 0.9);
+      this.speed > 5.5 ? Math.min(1, Math.max(0, (slip - 2.1) / 8.5)) : 0;
+    if ((isSpinning || isOilSlip) && this.speed > 4) this.driftAmount = Math.max(this.driftAmount, 0.9);
 
     if (this.role === 'player') {
-      if (this.driftAmount > 0.22 && !isSpinning && !isOilSlip && this.speed > 11) {
-        const pts = Math.round(this.driftAmount * this.speed * 5.0 * dt);
+      if (this.driftAmount > 0.22 && !isSpinning && !isOilSlip && this.speed > 8.5) {
+        const pts = Math.round(this.driftAmount * this.speed * 6.5 * dt);
         this.driftComboScore += pts;
         this.driftComboTimer = 1.25;
       } else if (this.driftComboTimer > 0) {
@@ -327,7 +448,7 @@ export class Car {
           w.y,
           -this.vx * 0.14,
           -this.vy * 0.14,
-          0.65 + this.driftAmount * 0.65,
+          0.6 + this.driftAmount * 0.6,
           this.onRoad ? 'rgba(226, 232, 240, 0.48)' : 'rgba(130, 110, 75, 0.45)'
         );
       }
@@ -343,102 +464,100 @@ export class Car {
     this.prevRearRight = wheels.right;
   }
 
+  /**
+   * 2D Top-Down Mini Cooper rendering (stubby hatchback, twin bonnet stripes,
+   * round chrome headlights, contrast white/black floating Mini roof!).
+   */
   draw(ctx) {
     const L = CONFIG.CAR_LENGTH;
     const W = CONFIG.CAR_WIDTH;
     const isPolice = this.role === 'police';
+    const roofCol = this.color.roof || '#f8fafc';
+    const scaleFall = this.hazardState === 'bridge_fall' ? Math.max(0.45, 1 + this.fallZ * 0.05) : 1;
 
     ctx.save();
     ctx.translate(this.x, this.y);
+    ctx.scale(scaleFall, scaleFall);
     ctx.rotate(this.angle);
+
+    if (this.hazardState === 'water') ctx.globalAlpha = 0.7;
 
     // Drop shadow
     ctx.save();
-    ctx.translate(0.55, 0.72);
+    ctx.translate(0.5, 0.68);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-    this._roundRect(ctx, -L * 0.5, -W * 0.5, L, W, 0.58);
+    this._roundRect(ctx, -L * 0.5, -W * 0.5, L, W, 0.72);
     ctx.fill();
     ctx.restore();
 
-    // Tires (front wheels visibly steer!)
+    // Mini bulldog corner wheels
     ctx.fillStyle = '#0f172a';
     const steerVis = this.input.steer * 0.38;
     for (const wy of [-W * 0.48, W * 0.48]) {
       ctx.save();
-      ctx.translate(L * 0.28, wy);
+      ctx.translate(L * 0.3, wy);
       ctx.rotate(steerVis);
-      ctx.fillRect(-0.46, -0.17, 0.92, 0.34);
+      ctx.fillRect(-0.44, -0.17, 0.88, 0.34);
       ctx.restore();
     }
-    ctx.fillRect(-L * 0.38, -W * 0.55, 0.96, 0.32);
-    ctx.fillRect(-L * 0.38, W * 0.23, 0.96, 0.32);
+    ctx.fillRect(-L * 0.36, -W * 0.55, 0.9, 0.32);
+    ctx.fillRect(-L * 0.36, W * 0.23, 0.9, 0.32);
 
-    // Chassis
+    // Stubby Mini Cooper rounded chassis
     ctx.fillStyle = this.color.body;
-    this._roundRect(ctx, -L * 0.5, -W * 0.5, L, W, 0.6);
+    this._roundRect(ctx, -L * 0.5, -W * 0.5, L, W, 0.78);
     ctx.fill();
     ctx.strokeStyle = this.color.dark;
-    ctx.lineWidth = 0.2;
+    ctx.lineWidth = 0.22;
     ctx.stroke();
 
     if (isPolice) {
-      // Authentic Finnish POLIISI livery: blue hood/trunk stripes + side bands!
       ctx.fillStyle = '#1d4ed8';
-      ctx.fillRect(-L * 0.48, -W * 0.48, L * 0.25, W * 0.96);
-      ctx.fillRect(L * 0.22, -W * 0.48, L * 0.26, W * 0.96);
+      ctx.fillRect(-L * 0.46, -W * 0.46, L * 0.24, W * 0.92);
+      ctx.fillRect(L * 0.2, -W * 0.46, L * 0.26, W * 0.92);
       ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(-L * 0.24, -W * 0.48, L * 0.48, W * 0.96);
-      // Blue side pinstripe
-      ctx.fillStyle = '#2563eb';
-      ctx.fillRect(-L * 0.45, -W * 0.48, L * 0.9, 0.22);
-      ctx.fillRect(-L * 0.45, W * 0.48 - 0.22, L * 0.9, 0.22);
+      ctx.fillRect(-L * 0.22, -W * 0.46, L * 0.44, W * 0.92);
     } else if (this.role !== 'traffic') {
+      // Classic TWIN Mini Cooper bonnet racing stripes!
       ctx.fillStyle = this.color.stripe;
-      ctx.fillRect(-L * 0.48, -W * 0.12, L * 0.96, W * 0.24);
+      ctx.fillRect(L * 0.12, -W * 0.26, L * 0.35, W * 0.14);
+      ctx.fillRect(L * 0.12, W * 0.12, L * 0.35, W * 0.14);
     }
 
-    // Cabin / roof
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
-    this._roundRect(ctx, -L * 0.25, -W * 0.38, L * 0.52, W * 0.76, 0.3);
+    // Wraparound black Mini greenhouse glass
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    this._roundRect(ctx, -L * 0.4, -W * 0.4, L * 0.62, W * 0.8, 0.36);
     ctx.fill();
 
-    ctx.fillStyle = isPolice ? '#f8fafc' : this.color.body;
-    this._roundRect(ctx, -L * 0.16, -W * 0.3, L * 0.28, W * 0.6, 0.2);
+    // Iconic CONTRAST FLOATING MINI ROOF (White or Black!)
+    ctx.fillStyle = isPolice ? '#f8fafc' : roofCol;
+    this._roundRect(ctx, -L * 0.33, -W * 0.34, L * 0.44, W * 0.68, 0.28);
     ctx.fill();
 
-    // Police lightbar on roof + flashing blue/red glow!
+    // Front windshield reflection
+    ctx.fillStyle = 'rgba(148, 210, 255, 0.48)';
+    ctx.fillRect(L * 0.1, -W * 0.34, L * 0.11, W * 0.68);
+
+    // Police lightbar
     if (isPolice) {
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(-0.22, -W * 0.34, 0.44, W * 0.68);
       const flashBlue = Math.sin(this.sirenClock) > 0;
-      const blueAlpha = this.sirenActive ? (flashBlue ? 1 : 0.3) : 0.45;
-      const redAlpha = this.sirenActive ? (!flashBlue ? 1 : 0.3) : 0.35;
-
-      ctx.fillStyle = `rgba(56, 189, 248, ${blueAlpha})`;
+      ctx.fillStyle = this.sirenActive ? (flashBlue ? '#38bdf8' : 'rgba(56,189,248,0.3)') : '#38bdf8';
       ctx.fillRect(-0.18, -W * 0.32, 0.36, W * 0.3);
-      ctx.fillStyle = `rgba(239, 68, 68, ${redAlpha})`;
+      ctx.fillStyle = this.sirenActive ? (!flashBlue ? '#ef4444' : 'rgba(239,68,68,0.3)') : '#ef4444';
       ctx.fillRect(-0.18, 0.02, 0.36, W * 0.3);
-
-      if (this.sirenActive) {
-        const glowColor = flashBlue ? 'rgba(37, 99, 235, 0.45)' : 'rgba(239, 68, 68, 0.45)';
-        const grad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 10.5);
-        grad.addColorStop(0, glowColor);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
 
-    // Windshield reflection
-    ctx.fillStyle = 'rgba(148, 210, 255, 0.44)';
-    ctx.fillRect(L * 0.11, -W * 0.32, L * 0.12, W * 0.64);
-
-    // Headlights
+    // Iconic ROUND Mini Cooper headlights!
     ctx.fillStyle = '#fef9c3';
-    ctx.fillRect(L * 0.44, -W * 0.38, 0.25, 0.44);
-    ctx.fillRect(L * 0.44, W * 0.38 - 0.44, 0.25, 0.44);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 0.12;
+    ctx.beginPath();
+    ctx.arc(L * 0.44, -W * 0.3, 0.24, 0, Math.PI * 2);
+    ctx.arc(L * 0.44, W * 0.3, 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
     // Brake lights
     const braking = this.input.throttle < 0 || this.input.drift;
@@ -446,35 +565,7 @@ export class Car {
     ctx.fillRect(-L * 0.5, -W * 0.38, 0.18, 0.42);
     ctx.fillRect(-L * 0.5, W * 0.38 - 0.42, 0.18, 0.42);
 
-    // Headlight beams
-    ctx.fillStyle = 'rgba(254, 249, 195, 0.08)';
-    ctx.beginPath();
-    ctx.moveTo(L * 0.5, -W * 0.35);
-    ctx.lineTo(L * 0.5 + 9.0, -W * 1.4);
-    ctx.lineTo(L * 0.5 + 9.0, W * 1.4);
-    ctx.lineTo(L * 0.5, W * 0.35);
-    ctx.closePath();
-    ctx.fill();
-
-    if (this.turboTimer > 0) {
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
-      ctx.lineWidth = 0.26;
-      this._roundRect(ctx, -L * 0.56, -W * 0.56, L * 1.12, W * 1.12, 0.75);
-      ctx.stroke();
-    }
-
     ctx.restore();
-
-    if (this.spinoutTimer > 0 || this.oilSlipTimer > 0) {
-      ctx.save();
-      ctx.translate(this.x, this.y);
-      ctx.strokeStyle = this.spinoutTimer > 0 ? '#ff4d4d' : '#a855f7';
-      ctx.lineWidth = 0.25;
-      ctx.beginPath();
-      ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
   }
 
   _roundRect(ctx, x, y, w, h, r) {

@@ -9,6 +9,7 @@ import { resolveWorldCollisions } from './physics.js';
 import { WeaponSystem } from './weapons.js';
 import { updateRaceAI, maintainFreemodeTraffic, updateTrafficAI } from './ai.js';
 import { PoliceSystem } from './police.js';
+import { StuntManager, STUNT_COURSES } from './stunt.js';
 import { Renderer } from './renderer.js';
 
 function formatTime(sec) {
@@ -29,14 +30,16 @@ class GameApp {
     this.particles = new ParticleSystem();
     this.weapons = new WeaponSystem();
     this.police = new PoliceSystem();
+    this.stunt = new StuntManager();
     this.world = new DynamicCityWorld();
     this.renderer = new Renderer(this.canvas, this.minimapCanvas);
 
     this.state = 'loading';
-    this.playerCount = 1; // 1 | 2 (Split-Screen local multiplayer!)
-    this.mode = 'free';   // 'free' | 'race'
+    this.playerCount = 1; // 1 | 2
+    this.mode = 'free';   // 'free' | 'race' | 'stunt'
     this.selectedSpawnIdx = 0;
     this.selectedTrackIdx = 0;
+    this.selectedStuntIdx = 0;
     this.selectedColorIdx = 0;
     this.difficulty = 'normal';
     this.numRivals = 3;
@@ -81,6 +84,16 @@ class GameApp {
       hudDriftPoints: document.getElementById('hudDriftPoints'),
       hudRaceStats: document.getElementById('hudRaceStats'),
       hudFreeStats: document.getElementById('hudFreeStats'),
+      hudStuntStats: document.getElementById('hudStuntStats'),
+      hudStuntGates: document.getElementById('hudStuntGates'),
+      hudStuntCones: document.getElementById('hudStuntCones'),
+      hudStuntTime: document.getElementById('hudStuntTime'),
+      menuVersionBadge: document.getElementById('menuVersionBadge'),
+      menuVersionText: document.getElementById('menuVersionText'),
+      menuLastChange: document.getElementById('menuLastChange'),
+      modeStuntBtn: document.getElementById('modeStuntBtn'),
+      stuntSection: document.getElementById('stuntSection'),
+      stuntList: document.getElementById('stuntList'),
       hudPos: document.getElementById('hudPos'),
       hudLap: document.getElementById('hudLap'),
       hudTime: document.getElementById('hudTime'),
@@ -142,6 +155,11 @@ class GameApp {
   }
 
   _bindMenuUI() {
+    // Display Version Number & Latest Change right on the Main Menu!
+    if (this.ui.menuVersionBadge) this.ui.menuVersionBadge.textContent = CONFIG.VERSION;
+    if (this.ui.menuVersionText) this.ui.menuVersionText.textContent = CONFIG.VERSION;
+    if (this.ui.menuLastChange) this.ui.menuLastChange.textContent = CONFIG.LAST_CHANGE;
+
     // 1P / 2P Split-Screen selector
     const setPlayers = (count) => {
       this.playerCount = count;
@@ -149,7 +167,6 @@ class GameApp {
       this.ui.btn1P.classList.toggle('active', count === 1);
       this.ui.btn2P.classList.toggle('active', count === 2);
       this.ui.twoPlayerHint.classList.toggle('hidden', count !== 2);
-      // When switching to 2P, conveniently select Race mode (user can still pick Freemode!)
       if (count === 2 && this.mode === 'free') {
         this._setMode('race');
       }
@@ -159,6 +176,26 @@ class GameApp {
 
     this.ui.modeFreeBtn.addEventListener('click', () => this._setMode('free'));
     this.ui.modeRaceBtn.addEventListener('click', () => this._setMode('race'));
+    this.ui.modeStuntBtn.addEventListener('click', () => this._setMode('stunt'));
+
+    // Pilkon Citymarket Stunt Courses List
+    STUNT_COURSES.forEach((course, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'track-item' + (idx === this.selectedStuntIdx ? ' active' : '');
+      btn.innerHTML = `
+        <div class="track-name">🚧 ${course.name}</div>
+        <div class="track-meta">🥇 &lt;${course.goldTime}s • 🥈 &lt;${course.silverTime}s<br/>${course.subtitle}</div>
+      `;
+      btn.addEventListener('click', () => {
+        this.selectedStuntIdx = idx;
+        this.ui.stuntList.querySelectorAll('.track-item').forEach((el, i) => {
+          el.classList.toggle('active', i === idx);
+        });
+        this.menuCenter = { x: CONFIG.PILKKO_LOT.x, y: CONFIG.PILKKO_LOT.y };
+        this.world.ensureAreaReady(CONFIG.PILKKO_LOT.x, CONFIG.PILKKO_LOT.y);
+      });
+      this.ui.stuntList.appendChild(btn);
+    });
 
     CONFIG.SPAWN_ZONES.forEach((zone, idx) => {
       const btn = document.createElement('button');
@@ -330,11 +367,17 @@ class GameApp {
     this.mode = mode;
     this.ui.modeFreeBtn.classList.toggle('active', mode === 'free');
     this.ui.modeRaceBtn.classList.toggle('active', mode === 'race');
+    this.ui.modeStuntBtn.classList.toggle('active', mode === 'stunt');
     this.ui.spawnSection.classList.toggle('hidden', mode !== 'free');
     this.ui.policeOptionGroup.classList.toggle('hidden', mode !== 'free');
     this.ui.trackSection.classList.toggle('hidden', mode !== 'race');
     this.ui.difficultyGroup.classList.toggle('hidden', mode !== 'race');
     this.ui.raceOptionsGroup.classList.toggle('hidden', mode !== 'race');
+    this.ui.stuntSection.classList.toggle('hidden', mode !== 'stunt');
+    if (mode === 'stunt') {
+      this.menuCenter = { x: CONFIG.PILKKO_LOT.x, y: CONFIG.PILKKO_LOT.y };
+      this.world.ensureAreaReady(CONFIG.PILKKO_LOT.x, CONFIG.PILKKO_LOT.y);
+    }
   }
 
   async _bootWorld() {
@@ -377,10 +420,12 @@ class GameApp {
     this.state = 'menu';
     this.sound.silenceContinuous();
     this.police.reset();
+    this.stunt.reset();
     this._setMapSize(0);
     this.ui.hud.classList.add('hidden');
     this.ui.hud.classList.remove('is-2p');
     this.ui.hud2PWrap.classList.add('hidden');
+    this.ui.hudStuntStats.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
     this.ui.countdown.classList.add('hidden');
@@ -419,6 +464,8 @@ class GameApp {
     const targetPos =
       this.mode === 'race'
         ? TRACK_DEFS[this.selectedTrackIdx].center
+        : this.mode === 'stunt'
+        ? [CONFIG.PILKKO_LOT.x, CONFIG.PILKKO_LOT.y]
         : [
             CONFIG.SPAWN_ZONES[this.selectedSpawnIdx].x,
             CONFIG.SPAWN_ZONES[this.selectedSpawnIdx].y,
@@ -429,6 +476,7 @@ class GameApp {
     this.particles.clear();
     this.weapons.clear();
     this.police.reset();
+    this.stunt.reset();
     this.cars = [];
     this.players = [];
     this.raceTime = 0;
@@ -442,9 +490,59 @@ class GameApp {
 
     const p1Color = CONFIG.CAR_COLORS[this.selectedColorIdx];
     const otherColors = CONFIG.CAR_COLORS.filter((_, idx) => idx !== this.selectedColorIdx);
-    const p2Color = otherColors[0]; // distinct cyan/bright color for P2!
+    const p2Color = otherColors[0];
 
-    if (this.mode === 'race') {
+    if (this.mode === 'stunt') {
+      // TEMPPURATA: Pilkon K-Citymarket Cone Slalom / Gymkhana!
+      this.activeTrack = null;
+      this.ui.hudRaceStats.classList.add('hidden');
+      this.ui.hudFreeStats.classList.add('hidden');
+      this.ui.hudStuntStats.classList.remove('hidden');
+      this.ui.wantedBar.classList.add('hidden');
+      this.ui.bustedWrap.classList.add('hidden');
+      this._setMapSize(0);
+
+      const course = STUNT_COURSES[this.selectedStuntIdx] || STUNT_COURSES[0];
+      this.stunt.startCourse(course.id);
+      const sp = this.stunt.startSpawn;
+
+      const p1 = new Car({
+        id: 'player',
+        name: is2P ? 'Pelaaja 1' : 'Sinä',
+        role: 'player',
+        color: p1Color,
+        x: sp.x,
+        y: sp.y,
+        angle: sp.angle,
+      });
+      p1.oilCount = 0;
+      p1.missileCount = 0;
+      this.players.push(p1);
+      this.cars.push(p1);
+      this.playerCar = p1;
+
+      if (is2P) {
+        const p2 = new Car({
+          id: 'player2',
+          name: 'Pelaaja 2',
+          role: 'player',
+          color: p2Color,
+          x: sp.x - Math.sin(sp.angle) * 4.6,
+          y: sp.y + Math.cos(sp.angle) * 4.6,
+          angle: sp.angle,
+        });
+        p2.oilCount = 0;
+        p2.missileCount = 0;
+        this.players.push(p2);
+        this.cars.push(p2);
+      }
+
+      this.state = 'countdown';
+      this.countdownTimer = 2.6;
+      this.lastCountdownBeep = 4;
+      this.ui.countdown.classList.remove('hidden');
+      this.showToast(`🚧 Pilkon Citymarket: ${course.name} — Pujottele kartiot kaatamatta!`);
+    } else if (this.mode === 'race') {
       const def = TRACK_DEFS[this.selectedTrackIdx];
       this.activeTrack = buildTrack(this.world, def);
       if (!this.activeTrack) {
@@ -455,6 +553,7 @@ class GameApp {
 
       this.ui.hudRaceStats.classList.remove('hidden');
       this.ui.hudFreeStats.classList.add('hidden');
+      this.ui.hudStuntStats.classList.add('hidden');
       this.ui.wantedBar.classList.add('hidden');
       this.ui.bustedWrap.classList.add('hidden');
       this._setMapSize(0);
@@ -525,12 +624,18 @@ class GameApp {
       // FREEMODE: keep minimap compact on short mobile landscape screens so car stays 100% visible!
       this.activeTrack = null;
       this.ui.hudRaceStats.classList.add('hidden');
+      this.ui.hudStuntStats.classList.add('hidden');
       this.ui.hudFreeStats.classList.remove('hidden');
       const isShortScreen = window.innerHeight < 560 || window.innerWidth < 700;
       this._setMapSize(is2P || isShortScreen ? 0 : 1);
 
       const zone = CONFIG.SPAWN_ZONES[this.selectedSpawnIdx];
-      const spawn = this.world.getNearestRoadSpawn(zone.x, zone.y);
+      const spawn =
+        zone.id === 'pilkko'
+          ? { x: CONFIG.PILKKO_LOT.x, y: CONFIG.PILKKO_LOT.y, angle: CONFIG.PILKKO_LOT.angle }
+          : zone.id === 'lentoasema'
+          ? { x: -7700, y: -6260, angle: -0.95 }
+          : this.world.getNearestRoadSpawn(zone.x, zone.y);
 
       const p1 = new Car({
         id: 'player',
@@ -701,6 +806,22 @@ class GameApp {
     this.ui.finishOverlay.classList.remove('hidden');
   }
 
+  _finishStunt(summary) {
+    this.state = 'finished';
+    this.sound.silenceContinuous();
+    this._syncTouchVisibility();
+
+    this.ui.finishBadge.textContent = `PILKON CITYMARKET • ${summary.courseName.toUpperCase()}`;
+    this.ui.finishTitle.textContent = `${summary.medal}  ${formatTime(summary.totalTime)}`;
+    this.ui.finishResults.innerHTML = `
+      <div class="result-row player"><span>Ajoaika</span><span class="mono">${formatTime(summary.rawTime)}</span></div>
+      <div class="result-row"><span>Kaadetut kartiot (${summary.knocked} kpl)</span><span class="mono">+${summary.penalty.toFixed(1)} s</span></div>
+      <div class="result-row player"><span>Kokonaisaika</span><span class="mono">${formatTime(summary.totalTime)}</span></div>
+      <div class="result-row"><span>Sladi-pisteet</span><span class="mono">${summary.driftScore} p</span></div>
+    `;
+    this.ui.finishOverlay.classList.remove('hidden');
+  }
+
   _updateHUD() {
     const p = this.playerCar;
     if (!p) return;
@@ -717,7 +838,13 @@ class GameApp {
       this.ui.p2Oil.textContent = p2.oilCount;
       this.ui.p2Missile.textContent = p2.missileCount;
 
-      if (this.mode === 'race') {
+      if (this.mode === 'stunt') {
+        this.ui.p1Stat.textContent = `Portit: ${this.stunt.nextGateIdx}/${this.stunt.gates.length}`;
+        this.ui.p2Stat.textContent = `Kartiot: ${this.stunt.knockedCount}`;
+        this.ui.hudStuntGates.textContent = `${this.stunt.nextGateIdx}/${this.stunt.gates.length}`;
+        this.ui.hudStuntCones.textContent = String(this.stunt.knockedCount);
+        this.ui.hudStuntTime.textContent = formatTime(this.stunt.elapsed + this.stunt.knockedCount * 1.5);
+      } else if (this.mode === 'race') {
         const standings = this._getStandings();
         const pos1 = standings.indexOf(p1) + 1;
         const pos2 = standings.indexOf(p2) + 1;
@@ -768,7 +895,11 @@ class GameApp {
         : Math.min(100, (p.driftDuration / 1.1) * 100);
     this.ui.hudTurboFill.style.width = `${turboPct}%`;
 
-    if (this.mode === 'race') {
+    if (this.mode === 'stunt') {
+      this.ui.hudStuntGates.textContent = `${this.stunt.nextGateIdx}/${this.stunt.gates.length}`;
+      this.ui.hudStuntCones.textContent = String(this.stunt.knockedCount);
+      this.ui.hudStuntTime.textContent = formatTime(this.stunt.elapsed + this.stunt.knockedCount * 1.5);
+    } else if (this.mode === 'race') {
       const standings = this._getStandings();
       const pos = standings.indexOf(p) + 1;
       this.ui.hudPos.textContent = `${pos}/${standings.length}`;
@@ -909,8 +1040,7 @@ class GameApp {
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
       const px = c.x, py = c.y;
-      c.update(dt, this.world, this.particles);
-      // Safety guard against NaN/Infinity coordinates freezing the camera or tile loop
+      c.update(dt, this.world, this.particles, this.sound);
       if (!isFinite(c.x) || !isFinite(c.y) || !isFinite(c.vx) || !isFinite(c.vy)) {
         c.x = isFinite(px) ? px : 0;
         c.y = isFinite(py) ? py : 0;
@@ -941,8 +1071,19 @@ class GameApp {
             isCop
           );
         }
-      }
+      },
+      (msg, shake) => this.showToast(msg, shake, 0)
     );
+
+    if (this.mode === 'stunt') {
+      this.stunt.update(
+        dt,
+        this.players,
+        this.sound,
+        (msg, shake) => this.showToast(msg, shake, 0),
+        (summary) => this._finishStunt(summary)
+      );
+    }
 
     this.weapons.update(
       dt,
@@ -998,7 +1139,8 @@ class GameApp {
           this.particles,
           renderPlayers,
           this.elapsedTime,
-          this.mode === 'free' ? this.police.bustedProgress : 0
+          this.mode === 'free' ? this.police.bustedProgress : 0,
+          this.mode === 'stunt' ? this.stunt : null
         );
         // Throttle radar minimap redraw to 15 FPS (every 4th frame) for silky 60 FPS in 2P & iPhone!
         if (this.state !== 'menu' && this.state !== 'loading' && this.frameCount % 4 === 0) {

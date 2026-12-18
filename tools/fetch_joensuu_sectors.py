@@ -37,8 +37,12 @@ CORE_SECTORS = [
     (-1, 0),   # Mehtimäki, Linnunlahti
     (-1, -1),  # Kanervala, Noljakka itä
     (-2, -1),  # Noljakka, Marjalantie itä
-    (-2, -2),  # Marjala itä, Onttolantie
+    (-2, -2),  # Pilkko (Citymarket!), Marjala itä, Onttolantie
     (-3, -2),  # Marjala (Aurinkokatu, ABC, Marjalan kanava)
+    (-3, -3),  # Lentoasemantie pohjoinen / Onttola etelä
+    (-4, -3),  # Onttola / Lentoasemantie
+    (-4, -4),  # Joensuun Lentoasema (Terminaali, portti, asemataso & kiitotie itä)
+    (-5, -4),  # Joensuun Lentoasema (Kiitotie länsi)
     (0, -1),   # Siihtala, Mutala länsi
     (1, -1),   # Mutala, Rantakylä länsi
     (2, -1),   # Rantakylä
@@ -64,6 +68,7 @@ DRIVABLE_HIGHWAYS = {
     "residential": (10.0, 40, 1),
     "unclassified": (10.0, 40, 1),
     "living_street": (9.0, 30, 1),
+    "service": (8.5, 30, 1),
 }
 
 
@@ -107,7 +112,8 @@ def build_query(sb):
     return f"""
 [out:json][timeout:45];
 (
-  way["highway"~"^(trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|unclassified|living_street|pedestrian)$"]({b});
+  way["highway"~"^(trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|unclassified|living_street|pedestrian|service)$"]({b});
+  way["aeroway"~"^(runway|taxiway|apron)$"]({b});
   way["building"]({b});
   way["natural"="water"]({b});
   relation["natural"="water"]({b});
@@ -369,7 +375,30 @@ def process_sector(osm_data, gx, gy, sb):
         if hw in DRIVABLE_HIGHWAYS:
             if tags.get("access") in ("private", "no"):
                 continue
+            # Keep service roads only near airport/terminals/parking lots (skip tiny driveways elsewhere)
+            if hw == "service" and tags.get("service") in ("driveway", "parking_aisle"):
+                continue
             road_way_ids.append(wid)
+            continue
+
+        # Airport runways, taxiways & aprons as extra-wide drivable airport tarmac!
+        aw = tags.get("aeroway")
+        if aw in ("runway", "taxiway"):
+            pts = simplify_polyline(way_to_pts(nids), 1.0)
+            if len(pts) >= 2:
+                roads.append({
+                    "pts": pts,
+                    "w": 24.0 if aw == "runway" else 13.0,
+                    "t": aw,
+                    "n": "Joensuun Lentoasema (Kiitotie 10/28)" if aw == "runway" else "Rullaustie (EFJO)",
+                    "ms": 120,
+                    "br": 0,
+                })
+            continue
+        if aw == "apron" and nids[0] == nids[-1]:
+            pts = simplify_polyline(way_to_pts(nids), 1.2)
+            if len(pts) >= 4:
+                plazas.append({"pts": pts, "apron": True})
             continue
 
         if hw == "pedestrian":
@@ -623,7 +652,10 @@ def main():
         {"name": "Mehtimäki", "lat": 62.6032, "lon": 29.7350, "kind": "landmark"},
         {"name": "Noljakka", "lat": 62.6170, "lon": 29.7080, "kind": "plaza"},
         {"name": "Marjala", "lat": 62.6320, "lon": 29.6650, "kind": "plaza"},
+        {"name": "Pilkon Citymarket", "lat": 62.6281, "lon": 29.7063, "kind": "plaza"},
         {"name": "ABC Marjala", "lat": 62.6362, "lon": 29.6710, "kind": "landmark"},
+        {"name": "Joensuun Lentoasema", "lat": 62.6582, "lon": 29.6225, "kind": "plaza"},
+        {"name": "Onttola", "lat": 62.6480, "lon": 29.6400, "kind": "landmark"},
         {"name": "Kanervala", "lat": 62.6140, "lon": 29.7400, "kind": "landmark"},
         {"name": "Siihtala", "lat": 62.6155, "lon": 29.7660, "kind": "landmark"},
         {"name": "Mutala", "lat": 62.6145, "lon": 29.7860, "kind": "landmark"},

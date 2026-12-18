@@ -1,4 +1,6 @@
 import { CONFIG } from './config.js';
+import { isInsidePilkkoLot } from './stunt.js';
+import { isInsideAirportTarmac } from './landmarks3d.js';
 
 const METERS_PER_DEG_LAT = 111450.0;
 const METERS_PER_DEG_LON = 111320.0 * Math.cos((CONFIG.WORLD_ORIGIN_LAT * Math.PI) / 180);
@@ -421,7 +423,7 @@ export class DynamicCityWorld {
     // 2. Ingest ROADS FIRST so buildings & signs can be cleanly cleared off the widened asphalt!
     for (const r of sec.roads || []) {
       this.roads.push(r);
-      const roadW = Math.max(CONFIG.MIN_ROAD_WIDTH, r.w) * CONFIG.ROAD_WIDTH_SCALE;
+      const roadW = this._getRoadWidth(r);
       const halfW = roadW * 0.5;
       const ms = r.ms || 50;
       for (let i = 0; i < r.pts.length - 1; i++) {
@@ -552,6 +554,17 @@ export class DynamicCityWorld {
     for (const p of pts) { cx += p[0]; cy += p[1]; }
     cx /= pts.length;
     cy /= pts.length;
+
+    // Keep Pilkon Citymarket Stunt Parking Lot & Joensuu Airport Apron/Runway clear of generic OSM boxes!
+    if (isInsidePilkkoLot(cx, cy) || isInsideAirportTarmac(cx, cy)) return null;
+    // Also skip generic OSM boxes directly overlapping our custom 3D Kaupungintalo / Churches
+    if (
+      Math.hypot(cx - 123, cy - 100) < 22 ||
+      Math.hypot(cx + 533, cy - 691) < 22 ||
+      Math.hypot(cx - 251, cy + 769) < 18
+    ) {
+      return null;
+    }
 
     const segs = this._queryGrid(this.roadGrid, cx, cy, 38);
     if (!segs.length) return pts;
@@ -805,7 +818,7 @@ export class DynamicCityWorld {
       if (distSq <= s.halfW * s.halfW) {
         onRoad = true;
         if (s.bridge) onBridge = true;
-      } else if (s.bridge && distSq <= (s.halfW + 5.0) * (s.halfW + 5.0)) {
+      } else if (s.bridge && distSq <= (s.halfW + 1.0) * (s.halfW + 1.0)) {
         onBridge = true;
       }
       if (distSq < bestDistSq) {
@@ -1119,32 +1132,58 @@ export class DynamicCityWorld {
     return !(b[2] < minX || b[0] > maxX || b[3] < minY || b[1] > maxY);
   }
 
+  _getRoadWidth(r) {
+    if (r.t === 'runway') return 42.0;
+    if (r.t === 'taxiway') return 18.0;
+    return Math.max(CONFIG.MIN_ROAD_WIDTH, r.w) * CONFIG.ROAD_WIDTH_SCALE;
+  }
+
   _drawRoadBatch(ctx, list, isBridge) {
     const P = CONFIG.PALETTE;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
     for (const r of list) {
-      const w = Math.max(CONFIG.MIN_ROAD_WIDTH, r.w) * CONFIG.ROAD_WIDTH_SCALE;
+      const w = this._getRoadWidth(r);
       this._tracePolyline(ctx, r.pts);
-      ctx.strokeStyle = isBridge ? P.bridgeRail : P.roadEdge;
+      ctx.strokeStyle = isBridge ? P.bridgeRail : r.t === 'runway' ? '#64748b' : P.roadEdge;
       ctx.lineWidth = w + (isBridge ? 3.2 : 2.6);
       ctx.stroke();
     }
     for (const r of list) {
-      const w = Math.max(CONFIG.MIN_ROAD_WIDTH, r.w) * CONFIG.ROAD_WIDTH_SCALE;
+      const w = this._getRoadWidth(r);
       this._tracePolyline(ctx, r.pts);
-      ctx.strokeStyle = isBridge ? P.bridgeDeck : P.roadAsphalt;
+      ctx.strokeStyle = isBridge ? P.bridgeDeck : r.t === 'runway' ? '#252b36' : P.roadAsphalt;
       ctx.lineWidth = w;
       ctx.stroke();
     }
-    // Crisp lane divider lines
+    // Crisp lane divider lines (streets)
     ctx.save();
     ctx.setLineDash([5.0, 6.0]);
     ctx.strokeStyle = P.roadCenterLine;
     ctx.lineWidth = 0.55;
     for (const r of list) {
-      if (r.w < 9.5) continue;
+      if (r.w < 9.5 || r.t === 'runway' || r.t === 'taxiway') continue;
+      this._tracePolyline(ctx, r.pts);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Airport runway centerline dashes (EFJO 10/28) & yellow taxiway centerlines
+    ctx.save();
+    ctx.setLineDash([16.0, 14.0]);
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+    ctx.lineWidth = 1.25;
+    for (const r of list) {
+      if (r.t !== 'runway') continue;
+      this._tracePolyline(ctx, r.pts);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+    ctx.lineWidth = 0.65;
+    for (const r of list) {
+      if (r.t !== 'taxiway') continue;
       this._tracePolyline(ctx, r.pts);
       ctx.stroke();
     }

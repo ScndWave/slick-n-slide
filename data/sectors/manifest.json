@@ -27,6 +27,22 @@
       -2
     ],
     [
+      -3,
+      -3
+    ],
+    [
+      -4,
+      -3
+    ],
+    [
+      -4,
+      -4
+    ],
+    [
+      -5,
+      -4
+    ],
+    [
       0,
       -1
     ],
@@ -91,9 +107,27 @@
       "kind": "plaza"
     },
     {
+      "name": "Pilkon Citymarket",
+      "x": -2935.35,
+      "y": -3020.3,
+      "kind": "plaza"
+    },
+    {
       "name": "ABC Marjala",
       "x": -4743.69,
       "y": -3923.04,
+      "kind": "landmark"
+    },
+    {
+      "name": "Joensuun Lentoasema",
+      "x": -7228.23,
+      "y": -6374.94,
+      "kind": "plaza"
+    },
+    {
+      "name": "Onttola",
+      "x": -6331.75,
+      "y": -5238.15,
       "kind": "landmark"
     },
     {
@@ -135,7 +169,7 @@
     {
       "name": "Penttilä",
       "x": 430.31,
-      "y": 724.43,
+      "y": 1003.05,
       "kind": "plaza"
     }
   ]

@@ -1,10 +1,12 @@
-const CACHE_NAME = 'slick-joensuu-v9';
+const CACHE_NAME = 'slick-joensuu-v10';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/style.css',
   './assets/icon.svg',
+  './assets/icon-180.png',
+  './assets/icon-512.png',
   './data/sectors/manifest.json',
   './js/config.js',
   './js/audio.js',
@@ -12,6 +14,8 @@ const ASSETS = [
   './js/particles.js',
   './js/world.js',
   './js/tracks.js',
+  './js/stunt.js',
+  './js/landmarks3d.js',
   './js/physics.js',
   './js/weapons.js',
   './js/car.js',

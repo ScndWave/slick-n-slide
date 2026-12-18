@@ -1,4 +1,6 @@
 import { CONFIG } from './config.js';
+import { drawPilkkoLotGround } from './stunt.js';
+import { drawAirportGround, drawSpecialLandmarks3D } from './landmarks3d.js';
 
 function angleDiff(a, b) {
   let d = b - a;
@@ -132,7 +134,7 @@ export class Renderer {
   /**
    * Renders either full-screen 1-Player view OR side-by-side Split-Screen 2-Player view!
    */
-  renderWorld(world, track, cars, weapons, particles, players, timeSec, bustedProgress = 0) {
+  renderWorld(world, track, cars, weapons, particles, players, timeSec, bustedProgress = 0, stunt = null) {
     const ctx = this.ctx;
     const w = this.viewW;
     const h = this.viewH;
@@ -152,7 +154,8 @@ export class Renderer {
         p1,
         timeSec,
         bustedProgress,
-        false
+        false,
+        stunt
       );
       return;
     }
@@ -171,7 +174,8 @@ export class Renderer {
       players[0],
       timeSec,
       bustedProgress,
-      true
+      true,
+      stunt
     );
     this._renderViewport(
       ctx,
@@ -185,7 +189,8 @@ export class Renderer {
       players[1],
       timeSec,
       0,
-      true
+      true,
+      stunt
     );
 
     // Crisp glowing center divider between P1 and P2 screens
@@ -209,7 +214,8 @@ export class Renderer {
     focusCar,
     timeSec,
     bustedProgress,
-    isSplit
+    isSplit,
+    stunt = null
   ) {
     const zoom = cam.currentZoom;
     const isChase = this.cameraMode === 'chase3d';
@@ -249,8 +255,18 @@ export class Renderer {
 
     world.drawVisibleGround(ctx, minX, minY, maxX, maxY);
 
+    // Custom high-detail Pilkon Citymarket parking lot & Joensuu Airport apron/driveway!
+    const lot = CONFIG.PILKKO_LOT;
+    if (maxX >= lot.x - 160 && minX <= lot.x + 160 && maxY >= lot.y - 160 && minY <= lot.y + 160) {
+      drawPilkkoLotGround(ctx);
+    }
+    drawAirportGround(ctx, minX, minY, maxX, maxY);
+
     if (track) {
       this._drawTrackOverlay(ctx, track, focusCar, timeSec);
+    }
+    if (stunt && stunt.active) {
+      this._drawStuntGroundOverlay(ctx, stunt, timeSec);
     }
 
     particles.drawSkids(ctx);
@@ -297,6 +313,19 @@ export class Renderer {
     };
 
     this._drawScene3D(ctx, world, cars, minX, minY, maxX, maxY, proj, focusCar, timeSec);
+    drawSpecialLandmarks3D(
+      ctx,
+      (wx, wy, wz, p) => this._worldToScreen(wx, wy, wz, p),
+      proj,
+      minX,
+      minY,
+      maxX,
+      maxY,
+      timeSec
+    );
+    if (stunt && stunt.active) {
+      this._drawStuntCones3D(ctx, stunt, proj, minX, minY, maxX, maxY);
+    }
     this._drawTrafficSigns3D(ctx, world, minX, minY, maxX, maxY, proj);
 
     if (isChase) {
@@ -307,36 +336,40 @@ export class Renderer {
       ctx.fillRect(vp.x, vp.y, vp.w, vp.h * 0.22);
     }
 
-    // Directional checkpoint arrow for this viewport's player
-    if (track && focusCar && !focusCar.finished) {
-      const cp = track.checkpoints[focusCar.nextCheckpoint];
-      if (cp) {
-        const dist = Math.hypot(cp.x - focusCar.x, cp.y - focusCar.y);
-        if (dist > 22) {
-          const ang = Math.atan2(cp.y - focusCar.y, cp.x - focusCar.x);
-          const pScr = this._worldToScreen(
-            focusCar.x + Math.cos(ang) * 7.8,
-            focusCar.y + Math.sin(ang) * 7.8,
-            1.4,
-            proj
-          );
-          const scrAng = ang + rot;
-          ctx.save();
-          ctx.translate(pScr.x, pScr.y);
-          ctx.rotate(scrAng);
-          ctx.fillStyle = focusCar.id === 'player2' ? 'rgba(34, 211, 238, 0.94)' : 'rgba(255, 214, 10, 0.92)';
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(13, 0);
-          ctx.lineTo(-7, -9);
-          ctx.lineTo(-3, 0);
-          ctx.lineTo(-7, 9);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-        }
+    // Directional checkpoint or stunt-gate arrow for this viewport's player
+    const guideTarget =
+      track && focusCar && !focusCar.finished
+        ? track.checkpoints[focusCar.nextCheckpoint]
+        : stunt && stunt.active && !stunt.finished && focusCar
+        ? stunt.gates[stunt.nextGateIdx]
+        : null;
+
+    if (guideTarget && focusCar) {
+      const dist = Math.hypot(guideTarget.x - focusCar.x, guideTarget.y - focusCar.y);
+      if (dist > 14) {
+        const ang = Math.atan2(guideTarget.y - focusCar.y, guideTarget.x - focusCar.x);
+        const pScr = this._worldToScreen(
+          focusCar.x + Math.cos(ang) * 7.4,
+          focusCar.y + Math.sin(ang) * 7.4,
+          1.4,
+          proj
+        );
+        const scrAng = ang + rot;
+        ctx.save();
+        ctx.translate(pScr.x, pScr.y);
+        ctx.rotate(scrAng);
+        ctx.fillStyle = focusCar.id === 'player2' ? 'rgba(34, 211, 238, 0.94)' : 'rgba(255, 214, 10, 0.92)';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(13, 0);
+        ctx.lineTo(-7, -9);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-7, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -425,6 +458,12 @@ export class Renderer {
     }
   }
 
+  /**
+   * TRUE 3D MINI COOPER Renderer!
+   * Iconic bulldog hatchback proportions, contrast floating White/Black flat Mini roof,
+   * twin bonnet stripes, wide oval dark front grille, protruding ROUND chrome headlights,
+   * upright rear hatch with twin center exhaust tips, and 3D bridge-fall Z support!
+   */
   _drawCar3D(ctx, car, proj) {
     const L = CONFIG.CAR_LENGTH;
     const W = CONFIG.CAR_WIDTH;
@@ -432,11 +471,13 @@ export class Renderer {
     const sin = Math.sin(car.angle);
     const isPolice = car.role === 'police';
     const braking = car.input.throttle < 0 || car.input.drift;
+    const roofCol = isPolice ? '#f8fafc' : car.color.roof || '#f8fafc';
+    const zOff = car.fallZ || 0;
 
     const pt = (lx, ly, lz) => {
       const wx = car.x + lx * cos - ly * sin;
       const wy = car.y + lx * sin + ly * cos;
-      return this._worldToScreen(wx, wy, lz, proj);
+      return this._worldToScreen(wx, wy, lz + zOff, proj);
     };
 
     const drawQuad = (p0, p1, p2, p3, fill, stroke = null, lw = 0.8) => {
@@ -474,37 +515,44 @@ export class Renderer {
       drawQuad(top[0], top[1], top[2], top[3], topColor, strokeColor, 0.85);
     };
 
-    // 1. Contact shadow
-    const shCorners = [
-      [L * 0.52 + 0.45, -W * 0.52 + 0.55],
-      [L * 0.52 + 0.45, W * 0.52 + 0.55],
-      [-L * 0.52 + 0.45, W * 0.52 + 0.55],
-      [-L * 0.52 + 0.45, -W * 0.52 + 0.55],
-    ].map(([lx, ly]) => pt(lx, ly, 0));
-    drawQuad(shCorners[0], shCorners[1], shCorners[2], shCorners[3], 'rgba(0,0,0,0.48)');
+    ctx.save();
+    if (car.hazardState === 'water') ctx.globalAlpha = 0.72;
 
-    // 2. Headlight cone
-    drawQuad(
-      pt(L * 0.5, -W * 0.36, 0.05),
-      pt(L * 0.5, W * 0.36, 0.05),
-      pt(L * 0.5 + 10.5, W * 1.6, 0.05),
-      pt(L * 0.5 + 10.5, -W * 1.6, 0.05),
-      'rgba(254, 249, 195, 0.11)'
-    );
+    // 1. Contact shadow (hidden when plunging off a bridge)
+    if (zOff > -1.2) {
+      const shCorners = [
+        [L * 0.52 + 0.45, -W * 0.52 + 0.52],
+        [L * 0.52 + 0.45, W * 0.52 + 0.52],
+        [-L * 0.52 + 0.45, W * 0.52 + 0.52],
+        [-L * 0.52 + 0.45, -W * 0.52 + 0.52],
+      ].map(([lx, ly]) => this._worldToScreen(car.x + lx * cos - ly * sin, car.y + lx * sin + ly * cos, 0, proj));
+      drawQuad(shCorners[0], shCorners[1], shCorners[2], shCorners[3], 'rgba(0,0,0,0.48)');
+    }
 
-    // 3. 3D Wheels
+    // 2. Headlight beams on asphalt
+    if (!car.hazardState) {
+      drawQuad(
+        pt(L * 0.5, -W * 0.36, 0.05),
+        pt(L * 0.5, W * 0.36, 0.05),
+        pt(L * 0.5 + 9.5, W * 1.5, 0.05),
+        pt(L * 0.5 + 9.5, -W * 1.5, 0.05),
+        'rgba(254, 249, 195, 0.11)'
+      );
+    }
+
+    // 3. Wide-stance Mini Cooper corner wheels (pushed right out to the 4 corners!)
     for (const [wx, wy] of [
-      [L * 0.3, -W * 0.48],
-      [L * 0.3, W * 0.48],
-      [-L * 0.32, -W * 0.48],
-      [-L * 0.32, W * 0.48],
+      [L * 0.33, -W * 0.49],
+      [L * 0.33, W * 0.49],
+      [-L * 0.34, -W * 0.49],
+      [-L * 0.34, W * 0.49],
     ]) {
       drawPrism(
         [
-          [wx + 0.42, wy - 0.16],
-          [wx + 0.42, wy + 0.16],
-          [wx - 0.42, wy + 0.16],
-          [wx - 0.42, wy - 0.16],
+          [wx + 0.4, wy - 0.16],
+          [wx + 0.4, wy + 0.16],
+          [wx - 0.4, wy + 0.16],
+          [wx - 0.4, wy - 0.16],
         ],
         0.0,
         0.52,
@@ -514,7 +562,7 @@ export class Renderer {
       );
     }
 
-    // 4. Lower 3D Body Chassis
+    // 4. Lower 3D Mini Cooper Body (stubby, boxy-cute bulldog chassis z = 0.24 -> 1.06)
     const bodyLocal = [
       [L * 0.5, -W * 0.48],
       [L * 0.5, W * 0.48],
@@ -528,47 +576,80 @@ export class Renderer {
 
     drawPrism(
       bodyLocal,
-      0.26,
-      1.08,
+      0.24,
+      1.06,
       [frontRearCol, sideCol, frontRearCol, sideCol],
       isPolice ? '#f8fafc' : bodyCol,
       'rgba(10, 15, 25, 0.55)'
     );
 
+    // Classic Mini Cooper Black Wheel-Arch Side Skirt accent + Twin Bonnet Stripes!
     if (isPolice) {
-      drawQuad(pt(L * 0.5, -W * 0.47, 1.09), pt(L * 0.5, W * 0.47, 1.09), pt(L * 0.22, W * 0.47, 1.09), pt(L * 0.22, -W * 0.47, 1.09), '#1d4ed8');
-      drawQuad(pt(-L * 0.26, -W * 0.47, 1.09), pt(-L * 0.26, W * 0.47, 1.09), pt(-L * 0.5, W * 0.47, 1.09), pt(-L * 0.5, -W * 0.47, 1.09), '#1d4ed8');
+      drawQuad(pt(L * 0.5, -W * 0.47, 1.07), pt(L * 0.5, W * 0.47, 1.07), pt(L * 0.2, W * 0.47, 1.07), pt(L * 0.2, -W * 0.47, 1.07), '#1d4ed8');
+      drawQuad(pt(-L * 0.28, -W * 0.47, 1.07), pt(-L * 0.28, W * 0.47, 1.07), pt(-L * 0.5, W * 0.47, 1.07), pt(-L * 0.5, -W * 0.47, 1.07), '#1d4ed8');
     } else if (car.role !== 'traffic') {
-      drawQuad(pt(L * 0.49, -W * 0.12, 1.09), pt(L * 0.49, W * 0.12, 1.09), pt(-L * 0.49, W * 0.12, 1.09), pt(-L * 0.49, -W * 0.12, 1.09), car.color.stripe);
+      // Iconic TWIN Mini Cooper bonnet stripes on the hood!
+      drawQuad(pt(L * 0.48, -W * 0.28, 1.07), pt(L * 0.48, -W * 0.13, 1.07), pt(L * 0.16, -W * 0.13, 1.07), pt(L * 0.16, -W * 0.28, 1.07), car.color.stripe);
+      drawQuad(pt(L * 0.48, W * 0.13, 1.07), pt(L * 0.48, W * 0.28, 1.07), pt(L * 0.16, W * 0.28, 1.07), pt(L * 0.16, W * 0.13, 1.07), car.color.stripe);
     }
 
-    // Headlights & Brake lights
-    drawQuad(pt(L * 0.505, -W * 0.4, 0.55), pt(L * 0.505, -W * 0.16, 0.55), pt(L * 0.505, -W * 0.16, 0.85), pt(L * 0.505, -W * 0.4, 0.85), '#fef9c3');
-    drawQuad(pt(L * 0.505, W * 0.16, 0.55), pt(L * 0.505, W * 0.4, 0.55), pt(L * 0.505, W * 0.4, 0.85), pt(L * 0.505, W * 0.16, 0.85), '#fef9c3');
-    const tlColor = braking ? '#ff2d20' : '#991b1b';
-    drawQuad(pt(-L * 0.505, -W * 0.42, 0.56), pt(-L * 0.505, -W * 0.16, 0.56), pt(-L * 0.505, -W * 0.16, 0.88), pt(-L * 0.505, -W * 0.42, 0.88), tlColor);
-    drawQuad(pt(-L * 0.505, W * 0.16, 0.56), pt(-L * 0.505, W * 0.42, 0.56), pt(-L * 0.505, W * 0.42, 0.88), pt(-L * 0.505, W * 0.16, 0.88), tlColor);
+    // Iconic wide dark Mini front grille + protruding ROUND Chrome Headlights!
+    drawQuad(
+      pt(L * 0.506, -W * 0.26, 0.42),
+      pt(L * 0.506, W * 0.26, 0.42),
+      pt(L * 0.506, W * 0.24, 0.78),
+      pt(L * 0.506, -W * 0.24, 0.78),
+      '#0f172a',
+      '#cbd5e1',
+      1.0
+    );
+    const hlR = Math.max(2.2, proj.zoom * 0.34);
+    for (const sy of [-W * 0.34, W * 0.34]) {
+      const hPos = pt(L * 0.51, sy, 0.84);
+      ctx.fillStyle = '#fef9c3';
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(hPos.x, hPos.y, hlR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
-    // 5. Tapered 3D Cabin
+    // Mini Cooper Rear Hatch: vertical oval Brake Lights + Twin Center Chrome Exhaust Tips!
+    const tlColor = braking ? '#ff2d20' : '#991b1b';
+    drawQuad(pt(-L * 0.506, -W * 0.42, 0.54), pt(-L * 0.506, -W * 0.22, 0.54), pt(-L * 0.506, -W * 0.22, 0.92), pt(-L * 0.506, -W * 0.42, 0.92), tlColor, '#cbd5e1', 0.7);
+    drawQuad(pt(-L * 0.506, W * 0.22, 0.54), pt(-L * 0.506, W * 0.42, 0.54), pt(-L * 0.506, W * 0.42, 0.92), pt(-L * 0.506, W * 0.22, 0.92), tlColor, '#cbd5e1', 0.7);
+    // Twin center exhaust tips (classic Cooper S signature!)
+    for (const ey of [-0.14, 0.14]) {
+      const ex = pt(-L * 0.51, ey, 0.34);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(ex.x, ex.y, Math.max(1.3, proj.zoom * 0.16), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Iconic Mini Cooper Upright Hatchback Greenhouse + CONTRAST FLAT FLOATING ROOF!
+    // Notice the rear glass goes almost all the way back to the rear bumper (true hatchback!),
+    // with steep upright windshield and flat contrast white/black roof!
     const cabBase = [
-      [L * 0.24, -W * 0.42],
-      [L * 0.24, W * 0.42],
-      [-L * 0.32, W * 0.42],
-      [-L * 0.32, -W * 0.42],
-    ].map(([lx, ly]) => pt(lx, ly, 1.08));
+      [L * 0.18, -W * 0.44],
+      [L * 0.18, W * 0.44],
+      [-L * 0.44, W * 0.44],
+      [-L * 0.44, -W * 0.44],
+    ].map(([lx, ly]) => pt(lx, ly, 1.06));
 
     const cabTop = [
-      [L * 0.08, -W * 0.34],
-      [L * 0.08, W * 0.34],
-      [-L * 0.22, W * 0.34],
-      [-L * 0.22, -W * 0.34],
-    ].map(([lx, ly]) => pt(lx, ly, 1.84));
+      [L * 0.04, -W * 0.39],
+      [L * 0.04, W * 0.39],
+      [-L * 0.36, W * 0.39],
+      [-L * 0.36, -W * 0.39],
+    ].map(([lx, ly]) => pt(lx, ly, 1.88));
 
     const glassColors = [
-      'rgba(125, 211, 252, 0.72)',
-      'rgba(30, 41, 59, 0.88)',
-      'rgba(51, 65, 85, 0.84)',
-      'rgba(30, 41, 59, 0.88)',
+      'rgba(125, 211, 252, 0.74)', // steep Mini windshield
+      'rgba(15, 23, 42, 0.9)',     // dark wraparound right side glass + black pillars
+      'rgba(30, 41, 59, 0.88)',    // upright hatchback rear glass
+      'rgba(15, 23, 42, 0.9)',     // dark wraparound left side glass
     ];
     const cabFaces = [];
     for (let k = 0; k < 4; k++) {
@@ -577,12 +658,20 @@ export class Renderer {
     }
     cabFaces.sort((a, b) => a.avgY - b.avgY);
     for (const f of cabFaces) {
-      drawQuad(cabBase[f.k], cabBase[f.nk], cabTop[f.nk], cabTop[f.k], glassColors[f.k], '#0f172a', 0.9);
+      drawQuad(cabBase[f.k], cabBase[f.nk], cabTop[f.nk], cabTop[f.k], glassColors[f.k], '#090d14', 0.95);
     }
 
-    drawQuad(cabTop[0], cabTop[1], cabTop[2], cabTop[3], isPolice ? '#f8fafc' : bodyCol, 'rgba(255,255,255,0.28)', 0.9);
+    // Contrast FLAT FLOATING MINI ROOF (White or Black!) with crisp visor overhang
+    drawQuad(cabTop[0], cabTop[1], cabTop[2], cabTop[3], roofCol, 'rgba(15, 23, 42, 0.45)', 1.1);
+    // Subtle dark sunroof glass panel on player & AI Minis
     if (!isPolice && car.role !== 'traffic') {
-      drawQuad(pt(L * 0.08, -W * 0.1, 1.85), pt(L * 0.08, W * 0.1, 1.85), pt(-L * 0.22, W * 0.1, 1.85), pt(-L * 0.22, -W * 0.1, 1.85), car.color.stripe);
+      drawQuad(
+        pt(L * 0.0, -W * 0.25, 1.89),
+        pt(L * 0.0, W * 0.25, 1.89),
+        pt(-L * 0.22, W * 0.25, 1.89),
+        pt(-L * 0.22, -W * 0.25, 1.89),
+        'rgba(15, 23, 42, 0.55)'
+      );
     }
 
     // 6. 3D Police Lightbar
@@ -590,19 +679,19 @@ export class Renderer {
       const flashBlue = Math.sin(car.sirenClock) > 0;
       drawPrism(
         [
-          [0.05, -W * 0.28],
-          [0.05, W * 0.28],
-          [-0.25, W * 0.28],
-          [-0.25, -W * 0.28],
+          [-0.02, -W * 0.3],
+          [-0.02, W * 0.3],
+          [-0.32, W * 0.3],
+          [-0.32, -W * 0.3],
         ],
-        1.84,
-        2.14,
+        1.88,
+        2.18,
         ['#1e293b', '#ef4444', '#1e293b', '#38bdf8'],
         flashBlue ? '#38bdf8' : '#ef4444',
         '#0f172a'
       );
       if (car.sirenActive) {
-        const beacon = pt(-0.1, 0, 2.15);
+        const beacon = pt(-0.17, 0, 2.2);
         const haloR = Math.max(14, proj.zoom * 3.4);
         const grad = ctx.createRadialGradient(beacon.x, beacon.y, 1, beacon.x, beacon.y, haloR);
         grad.addColorStop(0, flashBlue ? 'rgba(56, 189, 248, 0.72)' : 'rgba(239, 68, 68, 0.72)');
@@ -616,18 +705,18 @@ export class Renderer {
 
     if (car.turboTimer > 0) {
       const pTop = pt(0, 0, 1.2);
-      ctx.save();
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(pTop.x, pTop.y, proj.zoom * 2.5, 0, Math.PI * 2);
+      ctx.arc(pTop.x, pTop.y, proj.zoom * 2.4, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
     }
+
+    ctx.restore();
 
     // Floating labels for Rivals, Police, and P1/P2 in Split-Screen!
     if (car.role === 'ai' || isPolice || (proj.isSplit && car.role === 'player')) {
-      const labelPos = pt(0, 0, 2.75);
+      const labelPos = pt(0, 0, 2.8);
       ctx.save();
       ctx.font = '900 11px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.textAlign = 'center';
@@ -644,6 +733,127 @@ export class Renderer {
         : '#f8fafc';
       ctx.fillText(car.name, labelPos.x, labelPos.y);
       ctx.restore();
+    }
+  }
+
+  _drawStuntGroundOverlay(ctx, stunt, timeSec) {
+    for (let i = 0; i < stunt.gates.length; i++) {
+      const g = stunt.gates[i];
+      const isNext = i === stunt.nextGateIdx;
+      const isUpcoming = i === stunt.nextGateIdx + 1;
+      if (!isNext && !isUpcoming && !g.isFinish) continue;
+
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.angle);
+      const half = g.width * 0.5;
+
+      if (g.isFinish) {
+        const sq = 1.6;
+        const rows = Math.round(g.width / sq);
+        for (let r = 0; r < rows; r++) {
+          ctx.fillStyle = r % 2 === 0 ? '#ffffff' : '#0f172a';
+          ctx.fillRect(-sq * 0.5, -half + r * sq, sq, sq);
+        }
+      }
+
+      if (isNext) {
+        const pulse = 0.55 + Math.sin(timeSec * 8) * 0.25;
+        ctx.strokeStyle = g.isFinish ? `rgba(255, 214, 10, ${pulse})` : `rgba(34, 211, 238, ${pulse})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, -half);
+        ctx.lineTo(0, half);
+        ctx.stroke();
+
+        // Direction chevron inside active gate
+        ctx.strokeStyle = '#ffd60a';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(-2.0, -2.5);
+        ctx.lineTo(1.2, 0);
+        ctx.lineTo(-2.0, 2.5);
+        ctx.stroke();
+      } else if (isUpcoming) {
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.24)';
+        ctx.lineWidth = 1.0;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(0, -half);
+        ctx.lineTo(0, half);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Renders interactive 3D orange-and-white traffic cones on Pilkon Citymarket parking lot!
+   */
+  _drawStuntCones3D(ctx, stunt, proj, minX, minY, maxX, maxY) {
+    const vp = proj.vp;
+    const baseR = Math.max(3.5, proj.zoom * 0.55);
+
+    for (let i = 0; i < stunt.cones.length; i++) {
+      const c = stunt.cones[i];
+      if (c.x < minX - 10 || c.x > maxX + 10 || c.y < minY - 10 || c.y > maxY + 10) continue;
+      const bPos = this._worldToScreen(c.x, c.y, 0, proj);
+      if (bPos.x < vp.x - 20 || bPos.x > vp.x + vp.w + 20 || bPos.y < vp.y - 20 || bPos.y > vp.y + vp.h + 20) {
+        continue;
+      }
+
+      if (c.knocked) {
+        // Knocked cone lying sideways & tumbling!
+        ctx.save();
+        ctx.translate(bPos.x, bPos.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-baseR * 1.1, -baseR * 0.55, baseR * 0.5, baseR * 1.1);
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(-baseR * 0.6, -baseR * 0.55);
+        ctx.lineTo(baseR * 1.4, 0);
+        ctx.lineTo(-baseR * 0.6, baseR * 0.55);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(baseR * 0.1, -baseR * 0.34);
+        ctx.lineTo(baseR * 0.1, baseR * 0.34);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
+      // Upright 3D orange traffic cone!
+      const tip = this._worldToScreen(c.x, c.y, proj.isChase ? 1.65 : 0.8, proj);
+      const mid = this._worldToScreen(c.x, c.y, proj.isChase ? 0.95 : 0.45, proj);
+
+      // Black square base
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(bPos.x - baseR, bPos.y - baseR * 0.6, baseR * 2, baseR * 1.2);
+
+      // Orange cone body
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#9a3412';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(bPos.x - baseR * 0.78, bPos.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.lineTo(bPos.x + baseR * 0.78, bPos.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // White reflective stripe around cone middle
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.6, baseR * 0.36);
+      ctx.beginPath();
+      ctx.moveTo(mid.x - baseR * 0.38, mid.y);
+      ctx.lineTo(mid.x + baseR * 0.38, mid.y);
+      ctx.stroke();
     }
   }
 
@@ -939,7 +1149,7 @@ export class Renderer {
 
     let centerX = p1 ? p1.x : 0;
     let centerY = p1 ? p1.y : 0;
-    let span = mapSizeMode === 'normal' ? 1050 : mapSizeMode === 'large' ? 1950 : 7200;
+    let span = mapSizeMode === 'normal' ? 1050 : mapSizeMode === 'large' ? 1950 : 9600;
 
     if (isTwoPlayer && !isFull) {
       centerX = (p1.x + p2.x) * 0.5;
@@ -947,8 +1157,8 @@ export class Renderer {
       const distBetween = Math.hypot(p1.x - p2.x, p1.y - p2.y);
       span = Math.max(span, distBetween * 1.65 + 320);
     } else if (isFull) {
-      centerX = p1 ? p1.x * 0.35 - 700 : -700;
-      centerY = p1 ? p1.y * 0.35 - 1100 : -1100;
+      centerX = p1 ? p1.x * 0.55 - 1600 : -2200;
+      centerY = p1 ? p1.y * 0.55 - 1500 : -1900;
     }
 
     const scale = cw / span;

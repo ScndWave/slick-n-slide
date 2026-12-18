@@ -69,6 +69,20 @@
               <span id="hudBestDrift" class="value mono">0</span>
             </div>
           </div>
+          <div id="hudStuntStats" class="race-stats hidden">
+            <div class="stat-chip">
+              <span class="label">PORTIT</span>
+              <span id="hudStuntGates" class="value accent">0/10</span>
+            </div>
+            <div class="stat-chip">
+              <span class="label">KARTIOT</span>
+              <span id="hudStuntCones" class="value">0</span>
+            </div>
+            <div class="stat-chip">
+              <span class="label">AIKA</span>
+              <span id="hudStuntTime" class="value mono">00:00.0</span>
+            </div>
+          </div>
         </div>
 
         <!-- GTA Wanted Stars & Busted Bar -->
@@ -185,9 +199,9 @@
     <div id="menuOverlay" class="overlay">
       <div class="menu-card">
         <div class="brand-header">
-          <div class="badge-retro">DYNAAMINEN KOKO JOENSUU • 3D &amp; POLIISIT</div>
+          <div class="badge-retro">JOENSUU 3D • MINI COOPER EDITION • <span id="menuVersionBadge">v1.5.0</span></div>
           <h1>SLICK <span>'N'</span> SLIDE</h1>
-          <p class="subtitle">Aja vapaasti läpi koko Joensuun Marjalasta Rantakylään — tai kisaa kaduilla!</p>
+          <p class="subtitle">Aja vapaasti Torilta lentoasemalle, temppuile Pilkon Citymarketissa tai kisaa kaduilla!</p>
         </div>
 
         <div id="loadingBanner" class="loading-banner">
@@ -207,18 +221,29 @@
             <div><b class="p2-txt">P2 (Oikea):</b> Nuolet ↑←↓→ • Sladi: R-Shift / - • Öljy: . • Ohjus: Enter</div>
           </div>
 
-          <!-- Mode Tabs -->
-          <div class="mode-grid">
+          <!-- Mode Tabs (3 Modes: Vapaa ajo, Kilpa-ajo, Temppurata!) -->
+          <div class="mode-grid mode-grid-3">
             <button id="modeFreeBtn" class="mode-card active">
               <div class="mode-icon">🚓</div>
-              <div class="mode-title">VAPAA AJO — KOKO JOENSUU</div>
-              <div class="mode-desc">Avoin kaupunki • Liikennemerkit • GTA-poliisit takaa-ajoon!</div>
+              <div class="mode-title">VAPAA AJO</div>
+              <div class="mode-desc">Koko Joensuu &amp; lentoasema • Poliisit</div>
             </button>
             <button id="modeRaceBtn" class="mode-card">
               <div class="mode-icon">🏁</div>
               <div class="mode-title">KILPA-AJO</div>
-              <div class="mode-desc">6 kisarataa eri kaupunginosissa • AI-vastustajat • Aseet</div>
+              <div class="mode-desc">6 kisarataa • AI-vastustajat • Aseet</div>
             </button>
+            <button id="modeStuntBtn" class="mode-card">
+              <div class="mode-icon">🚧</div>
+              <div class="mode-title">TEMPPURATA</div>
+              <div class="mode-desc">Pilkon Citymarketin parkki • Kartiopujottelu</div>
+            </button>
+          </div>
+
+          <!-- Stunt Course Picker (Temppurata mode) -->
+          <div id="stuntSection" class="section-block hidden">
+            <div class="section-title">PILKON K-CITYMARKETIN PARKKIPAIKKA — VALITSE TEMPPURATA</div>
+            <div id="stuntList" class="track-list"></div>
           </div>
 
           <!-- Spawn Neighborhood Picker (Freemode) -->
@@ -291,8 +316,11 @@
             <span><b>Kuvakulma:</b> V</span>
             <span><b>Kartan koko:</b> Tab</span>
           </div>
+          <div class="version-changelog">
+            <b id="menuVersionText">v1.5.0</b> — <span id="menuLastChange">Ladataan muutostietoja...</span>
+          </div>
           <div class="attribution">
-            Dynaaminen kartta © OpenStreetMap contributors • Koko Joensuu
+            Dynaaminen kartta © OpenStreetMap contributors • Koko Joensuu &amp; EFJO
           </div>
         </div>
       </div>

@@ -744,6 +744,26 @@ body,
   margin-bottom: 14px;
 }
 
+.mode-grid.mode-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.version-changelog {
+  margin-top: 10px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  font-size: 11px;
+  line-height: 1.4;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+.version-changelog b {
+  color: var(--accent-cyan);
+}
+
 .mode-card {
   text-align: left;
   padding: 12px 14px;
