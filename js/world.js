@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { isInsidePilkkoLot } from './stunt.js';
-import { isInsideAirportTarmac } from './landmarks3d.js';
+import { isInsideAirportTarmac, isInsideCustomLandmark } from './landmarks3d.js';
 
 const METERS_PER_DEG_LAT = 111450.0;
 const METERS_PER_DEG_LON = 111320.0 * Math.cos((CONFIG.WORLD_ORIGIN_LAT * Math.PI) / 180);
@@ -555,14 +555,8 @@ export class DynamicCityWorld {
     cx /= pts.length;
     cy /= pts.length;
 
-    // Keep Pilkon Citymarket Stunt Parking Lot & Joensuu Airport Apron/Runway clear of generic OSM boxes!
-    if (isInsidePilkkoLot(cx, cy) || isInsideAirportTarmac(cx, cy)) return null;
-    // Also skip generic OSM boxes directly overlapping our custom 3D Kaupungintalo / Churches
-    if (
-      Math.hypot(cx - 123, cy - 100) < 22 ||
-      Math.hypot(cx + 533, cy - 691) < 22 ||
-      Math.hypot(cx - 251, cy + 769) < 18
-    ) {
+    // Keep Pilkon Citymarket Stunt Parking Lot, Joensuu Airport & custom 3D landmarks clear of generic OSM boxes!
+    if (isInsidePilkkoLot(cx, cy) || isInsideAirportTarmac(cx, cy) || isInsideCustomLandmark(cx, cy)) {
       return null;
     }
 

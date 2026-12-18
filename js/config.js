@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.5.1',
+  VERSION: 'v1.6.0',
   LAST_CHANGE:
-    'Alkuperäinen ripeä ajonopeus palautettu (kalibroitu km/h-mittari) + selkeät liikennekartiot Pilkon parkkipaikalla myös vapaassa ajossa',
+    '17 tunnistettavaa Joensuun 3D-maamerkkiä: Tori & Kauppahalli, Mehtimäen Jäähalli, Joensuu Areena, Tiedepuisto, UEF Carelia, Bolt Stadion, Taidemuseo Onni, Ilosaari/Kerubi, Rautatieasema + VR-juna, Ylisoutajan silta, Botania & ABC Marjala',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
@@ -110,8 +110,9 @@ export const CONFIG = {
 
   // Unified Joensuu starting neighborhoods (all connected in ONE continuous map!)
   SPAWN_ZONES: [
-    { id: 'keskusta', name: 'Keskusta', subtitle: 'Tori, Kaupungintalo & Pielisjoki', x: 0, y: 0 },
-    { id: 'pilkko', name: 'Pilkon Citymarket', subtitle: 'Parkkipaikka & temppualue', x: -2935, y: -3015 },
+    { id: 'keskusta', name: 'Keskusta', subtitle: 'Tori, Kaupungintalo & Ilosaari', x: 0, y: 0 },
+    { id: 'mehtimaki', name: '🏒 Mehtimäki', subtitle: 'Jäähalli, Areena & Tiedepuisto', x: -1020, y: 120 },
+    { id: 'pilkko', name: 'Pilkon Citymarket', subtitle: 'Parkkipaikka & kartiopujottelu', x: -2935, y: -3015 },
     { id: 'marjala', name: 'Marjala', subtitle: 'Aurinkokatu, kanava & ABC', x: -5020, y: -3430 },
     { id: 'lentoasema', name: '✈️ Lentoasema', subtitle: 'Joensuu EFJO • Portti & koneet', x: -7700, y: -6260 },
     { id: 'rantakyla', name: 'Rantakylä', subtitle: 'Itä-Joensuu & Utra', x: 2780, y: -2110 },

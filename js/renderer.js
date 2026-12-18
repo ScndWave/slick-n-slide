@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { drawPilkkoLotGround } from './stunt.js';
-import { drawAirportGround, drawSpecialLandmarks3D } from './landmarks3d.js';
+import { drawAirportGround, drawSpecialLandmarksGround, drawSpecialLandmarks3D } from './landmarks3d.js';
 
 function angleDiff(a, b) {
   let d = b - a;
@@ -255,11 +255,12 @@ export class Renderer {
 
     world.drawVisibleGround(ctx, minX, minY, maxX, maxY);
 
-    // Custom high-detail Pilkon Citymarket parking lot & Joensuu Airport apron/driveway!
+    // Custom high-detail Pilkon Citymarket parking lot, Joensuu Landmarks ground & Airport apron/driveway!
     const lot = CONFIG.PILKKO_LOT;
     if (maxX >= lot.x - 160 && minX <= lot.x + 160 && maxY >= lot.y - 160 && minY <= lot.y + 160) {
       drawPilkkoLotGround(ctx);
     }
+    drawSpecialLandmarksGround(ctx, minX, minY, maxX, maxY);
     drawAirportGround(ctx, minX, minY, maxX, maxY);
 
     if (track) {

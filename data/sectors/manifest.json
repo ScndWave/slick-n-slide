@@ -66,15 +66,33 @@
   "landmarks": [
     {
       "name": "Joensuun Tori",
-      "x": 0.0,
-      "y": -0.0,
+      "x": -48.0,
+      "y": -32.0,
       "kind": "plaza"
     },
     {
-      "name": "Ilosaari",
-      "x": 302.24,
-      "y": 200.61,
+      "name": "Kaupungintalo",
+      "x": 123.0,
+      "y": 100.0,
+      "kind": "landmark"
+    },
+    {
+      "name": "Taidemuseo",
+      "x": -263.6,
+      "y": -37.9,
+      "kind": "landmark"
+    },
+    {
+      "name": "Ilosaari • Kerubi",
+      "x": 342.0,
+      "y": 222.0,
       "kind": "island"
+    },
+    {
+      "name": "Ylisoutajan silta",
+      "x": -132.0,
+      "y": 777.0,
+      "kind": "landmark"
     },
     {
       "name": "Pielisjoki",
@@ -83,15 +101,39 @@
       "kind": "river"
     },
     {
-      "name": "Rautatieasema",
-      "x": 676.21,
-      "y": 156.03,
+      "name": "Rautatieasema (VR)",
+      "x": 646.4,
+      "y": 135.9,
       "kind": "station"
     },
     {
-      "name": "Mehtimäki",
-      "x": -1465.11,
-      "y": -245.19,
+      "name": "Jäähalli (PKS Areena)",
+      "x": -1158.0,
+      "y": 83.0,
+      "kind": "plaza"
+    },
+    {
+      "name": "Joensuu Areena",
+      "x": -1089.0,
+      "y": -53.0,
+      "kind": "plaza"
+    },
+    {
+      "name": "Tiedepuisto",
+      "x": -1051.0,
+      "y": 323.0,
+      "kind": "plaza"
+    },
+    {
+      "name": "UEF Carelia",
+      "x": -998.0,
+      "y": -328.0,
+      "kind": "landmark"
+    },
+    {
+      "name": "Botania",
+      "x": -2023.0,
+      "y": -187.0,
       "kind": "landmark"
     },
     {
