@@ -436,6 +436,20 @@ class GameApp {
       this.startSession();
     });
 
+    document.getElementById('btnForceUpdate')?.addEventListener('click', async () => {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+      } catch {}
+      window.location.reload();
+    });
+
     this.ui.btnCamMode.addEventListener('click', () => this._toggleCameraMode());
     document.getElementById('btnZoomOut').addEventListener('click', () => {
       const z = this.renderer.zoomOut();
@@ -591,7 +605,18 @@ class GameApp {
 
   _registerServiceWorker() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloaded) return;
+        reloaded = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
     }
   }
 

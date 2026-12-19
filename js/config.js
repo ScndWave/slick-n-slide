@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.7.1',
+  VERSION: 'v1.7.2',
   LAST_CHANGE:
-    'Korjattu jäätymisbugi katukisan käynnistyksessä (🏁-autot) ja sillalta pudotessa',
+    'Korjattu jäätymisbugi (🏁-katukisat & sillat) + automaattinen PWA-päivitys iPhonelle (Network-First + Päivitä-nappi)',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
