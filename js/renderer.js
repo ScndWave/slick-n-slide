@@ -1369,14 +1369,14 @@ export class Renderer {
         ctx.lineWidth = dotR * 0.35;
         ctx.stroke();
       } else if (c.role === 'remote') {
-        // Remote iPhone 2P friend -> bright cyan arrow with white rim!
+        // Remote iPhone friend -> colored arrow matching their Mini Cooper + crisp white rim!
         const arrow = Math.max(22, span * 0.025);
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.rotate(c.angle);
-        ctx.fillStyle = '#22d3ee';
+        ctx.fillStyle = c.color?.body || '#22d3ee';
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = arrow * 0.2;
+        ctx.lineWidth = arrow * 0.22;
         ctx.beginPath();
         ctx.moveTo(arrow * 1.25, 0);
         ctx.lineTo(-arrow * 0.85, -arrow * 0.78);

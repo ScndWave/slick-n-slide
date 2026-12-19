@@ -40,8 +40,8 @@ class GameApp {
 
     this.state = 'loading';
     this.playerCount = 1; // 1 | 2 (same device)
-    this.wirelessMode = false; // 2P iPhone WebRTC P2P
-    this.remoteCar = null;
+    this.wirelessMode = false; // Multi-iPhone WebRTC Party Room (2-8 players)
+    this.remoteCars = new Map(); // playerId -> Car
     this.mode = 'free';   // 'free' | 'race' | 'stunt'
     this.selectedSpawnIdx = 0;
     this.selectedTrackIdx = 0;
@@ -148,6 +148,10 @@ class GameApp {
       btn2P: document.getElementById('btn2P'),
       wirelessLobby: document.getElementById('wirelessLobby'),
       wlStatus: document.getElementById('wlStatus'),
+      wlNameInput: document.getElementById('wlNameInput'),
+      wlRosterWrap: document.getElementById('wlRosterWrap'),
+      wlRoster: document.getElementById('wlRoster'),
+      wlPlayerCount: document.getElementById('wlPlayerCount'),
       btnNetHost: document.getElementById('btnNetHost'),
       wlRoomCodeWrap: document.getElementById('wlRoomCodeWrap'),
       wlRoomCode: document.getElementById('wlRoomCode'),
@@ -207,7 +211,7 @@ class GameApp {
     this.ui.btn2PWireless.addEventListener('click', () => setPlayerMode('wireless'));
     this.ui.btn2P.addEventListener('click', () => setPlayerMode(2));
 
-    // Wireless 2-iPhone WebRTC P2P Lobby Controls
+    // Multi-iPhone WebRTC Party Room Lobby Controls (2-8 Players!)
     this.net.onStatus = (text, isConnected, isErr) => {
       if (this.ui.wlStatus) {
         this.ui.wlStatus.textContent = text;
@@ -215,11 +219,28 @@ class GameApp {
         this.ui.wlStatus.classList.toggle('err', !!isErr);
       }
       this.ui.btnNetDisconnect?.classList.toggle('hidden', !isConnected && !this.net.role);
-      if (isConnected) {
-        this.net.send({ type: 'color', colorIdx: this.selectedColorIdx });
-      }
       this._syncStartButton();
     };
+
+    this.net.onRosterChange = (roster) => {
+      if (!this.ui.wlRoster || !this.ui.wlRosterWrap) return;
+      this.ui.wlRosterWrap.classList.toggle('hidden', roster.length === 0);
+      if (this.ui.wlPlayerCount) this.ui.wlPlayerCount.textContent = String(roster.length);
+      this.ui.wlRoster.innerHTML = roster
+        .map((p) => {
+          const col = CONFIG.CAR_COLORS[p.colorIdx % CONFIG.CAR_COLORS.length]?.body || '#22d3ee';
+          const isMe = p.id === this.net.localId;
+          const tag = p.isHost ? ' 👑' : '';
+          const meTxt = isMe ? ' (Sinä)' : '';
+          return `<span class="wl-player-chip ${isMe ? 'is-me' : ''}"><i class="wl-chip-dot" style="background:${col}"></i>${p.name}${meTxt}${tag}</span>`;
+        })
+        .join('');
+      this._syncStartButton();
+    };
+
+    this.ui.wlNameInput?.addEventListener('input', () => {
+      this.net.setLocalProfile(this.ui.wlNameInput.value, this.selectedColorIdx);
+    });
 
     this.net.onMessage = (msg) => {
       if (msg.type === 'start') {
@@ -232,26 +253,41 @@ class GameApp {
         this.difficulty = msg.difficulty || 'normal';
         this.numRivals = msg.numRivals ?? 0;
         this.police.enabled = !!msg.policeEnabled;
-        this.net.remoteColorIdx = msg.hostColorIdx ?? 0;
+        if (Array.isArray(msg.roster) && msg.roster.length) {
+          this.net.roster = msg.roster;
+          this.net.onRosterChange?.(msg.roster);
+        }
         this._setMode(this.mode);
         this.startSession(true);
-      } else if (msg.type === 'oil' && this.remoteCar) {
-        this.remoteCar.oilCount = Math.max(1, this.remoteCar.oilCount);
-        this.remoteCar.oilCooldown = 0;
-        this.weapons.dropOil(this.remoteCar, this.sound);
-      } else if (msg.type === 'missile' && this.remoteCar) {
-        this.remoteCar.missileCount = Math.max(1, this.remoteCar.missileCount);
-        this.remoteCar.missileCooldown = 0;
-        this.weapons.fireMissile(this.remoteCar, this.sound);
+      } else if (msg.type === 'weapon') {
+        const srcCar = this.remoteCars.get(msg.fromId);
+        if (!srcCar) return;
+        if (msg.kind === 'oil') {
+          srcCar.oilCount = Math.max(1, srcCar.oilCount);
+          srcCar.oilCooldown = 0;
+          this.weapons.dropOil(srcCar, this.sound);
+        } else if (msg.kind === 'missile') {
+          srcCar.missileCount = Math.max(1, srcCar.missileCount);
+          srcCar.missileCooldown = 0;
+          this.weapons.fireMissile(srcCar, this.sound);
+        }
+      } else if (msg.type === 'player_left') {
+        const leftCar = this.remoteCars.get(msg.id);
+        if (leftCar) {
+          this.remoteCars.delete(msg.id);
+          const idx = this.cars.indexOf(leftCar);
+          if (idx !== -1) this.cars.splice(idx, 1);
+          this.showToast(`📡 ${leftCar.name} poistui huoneesta.`);
+        }
       } else if (msg.type === 'disconnected') {
-        this.showToast('📡 Yhteys kaverin puhelimeen katkesi!', 0.2);
+        this.showToast('📡 Yhteys pelihuoneeseen katkesi!', 0.2);
         this.ui.netStatusBadge?.classList.add('hidden');
       }
     };
 
     this.ui.btnNetHost?.addEventListener('click', async () => {
       try {
-        const code = await this.net.hostRoom();
+        const code = await this.net.hostRoom(this.ui.wlNameInput?.value || '', this.selectedColorIdx);
         this.ui.wlRoomCode.textContent = code;
         this.ui.wlRoomCodeWrap.classList.remove('hidden');
       } catch {}
@@ -259,7 +295,11 @@ class GameApp {
 
     this.ui.btnNetJoin?.addEventListener('click', async () => {
       try {
-        await this.net.joinRoom(this.ui.wlJoinInput.value);
+        await this.net.joinRoom(
+          this.ui.wlJoinInput.value,
+          this.ui.wlNameInput?.value || '',
+          this.selectedColorIdx
+        );
       } catch {}
     });
 
@@ -275,7 +315,10 @@ class GameApp {
 
     this.ui.btnOffHost?.addEventListener('click', async () => {
       try {
-        const code = await this.net.createOfflineOffer();
+        const code = await this.net.createOfflineOffer(
+          this.ui.wlNameInput?.value || '',
+          this.selectedColorIdx
+        );
         this.ui.wlOffOut.value = code;
         this.ui.wlOffOut.select();
         navigator.clipboard?.writeText(code).catch(() => {});
@@ -286,7 +329,11 @@ class GameApp {
 
     this.ui.btnOffGuest?.addEventListener('click', async () => {
       try {
-        const code = await this.net.acceptOfflineOffer(this.ui.wlOffIn.value);
+        const code = await this.net.acceptOfflineOffer(
+          this.ui.wlOffIn.value,
+          this.ui.wlNameInput?.value || '',
+          this.selectedColorIdx
+        );
         this.ui.wlOffOut.value = code;
         this.ui.wlOffOut.select();
         navigator.clipboard?.writeText(code).catch(() => {});
@@ -398,9 +445,7 @@ class GameApp {
         this.ui.colorPicker.querySelectorAll('.color-dot').forEach((d, i) => {
           d.classList.toggle('active', i === idx);
         });
-        if (this.net.isActive) {
-          this.net.send({ type: 'color', colorIdx: idx });
-        }
+        this.net.setLocalProfile(this.ui.wlNameInput?.value || '', idx);
       });
       this.ui.colorPicker.appendChild(dot);
     });
@@ -641,9 +686,9 @@ class GameApp {
     const labelSpan = this.ui.btnStartGame.querySelector('span');
     if (!labelSpan) return;
     if (this.net.isGuest) {
-      labelSpan.textContent = '⏳ ODOTETAAN ISÄNNÄN KÄYNNISTYSTÄ...';
-    } else if (this.net.isHost) {
-      labelSpan.textContent = '📱 KÄYNNISTÄ 2P IPHONE-AJO';
+      labelSpan.textContent = `⏳ ODOTETAAN ISÄNTÄÄ (${this.net.playerCount} PELAAJAA)...`;
+    } else if (this.net.isHost && this.net.playerCount >= 2) {
+      labelSpan.textContent = `📱 KÄYNNISTÄ ${this.net.playerCount}P MONINPELI`;
     } else {
       labelSpan.textContent = 'KÄYNNISTÄ AJO';
     }
@@ -690,8 +735,7 @@ class GameApp {
       return;
     }
     if (this.net.isHost && !fromNet) {
-      this.net.send({
-        type: 'start',
+      this.net.broadcastStart({
         mode: this.mode,
         trackIdx: this.selectedTrackIdx,
         spawnIdx: this.selectedSpawnIdx,
@@ -700,7 +744,6 @@ class GameApp {
         difficulty: this.difficulty,
         numRivals: this.numRivals,
         policeEnabled: this.police.enabled,
-        hostColorIdx: this.selectedColorIdx,
       });
     }
     this.startingSession = true;
@@ -735,24 +778,58 @@ class GameApp {
     this.streetRace.reset();
     this.cars = [];
     this.players = [];
-    this.remoteCar = null;
+    this.remoteCars.clear();
     this.raceTime = 0;
     this.finishGraceTimer = -1;
 
-    const isNet2P = this.net.isActive;
-    const is2P = !isNet2P && this.playerCount === 2;
+    const isNetMP = this.net.isActive;
+    const is2P = !isNetMP && this.playerCount === 2;
     this.input.setTwoPlayer(is2P);
     this.ui.hud.classList.remove('hidden');
     this.ui.hud.classList.toggle('is-2p', is2P);
     this.ui.hud2PWrap.classList.toggle('hidden', !is2P);
     this.ui.streetRaceBar?.classList.add('hidden');
-    this.ui.netStatusBadge?.classList.toggle('hidden', !isNet2P);
+    this.ui.netStatusBadge?.classList.toggle('hidden', !isNetMP);
 
     const p1Color = CONFIG.CAR_COLORS[this.selectedColorIdx];
     const otherColors = CONFIG.CAR_COLORS.filter((_, idx) => idx !== this.selectedColorIdx);
-    const p2Color = isNet2P
-      ? CONFIG.CAR_COLORS[this.net.remoteColorIdx % CONFIG.CAR_COLORS.length] || otherColors[0]
-      : otherColors[0];
+    const p2Color = otherColors[0];
+
+    // Helper: spawns ALL connected party players (2-8 iPhones!) at a list of slots
+    const spawnNetRoster = (getSlotPos, weaponLoadout = false) => {
+      const roster = this.net.roster.length
+        ? this.net.roster
+        : [{ id: this.net.localId, name: 'Sinä', colorIdx: this.selectedColorIdx }];
+      roster.forEach((entry, idx) => {
+        const pos = getSlotPos(idx);
+        const col = CONFIG.CAR_COLORS[entry.colorIdx % CONFIG.CAR_COLORS.length] || p1Color;
+        const isMe = entry.id === this.net.localId;
+        const car = new Car({
+          id: isMe ? 'player' : `remote_${entry.id}`,
+          name: isMe ? `${entry.name}` : entry.name,
+          role: isMe ? 'player' : 'remote',
+          color: col,
+          x: pos.x,
+          y: pos.y,
+          angle: pos.angle,
+        });
+        if (weaponLoadout === 'free') {
+          car.oilCount = CONFIG.MAX_OIL;
+          car.missileCount = CONFIG.MAX_MISSILES;
+        } else if (weaponLoadout === 'none') {
+          car.oilCount = 0;
+          car.missileCount = 0;
+        }
+        this.cars.push(car);
+        if (isMe) {
+          this.players.push(car);
+          this.playerCar = car;
+        } else {
+          this.remoteCars.set(entry.id, car);
+        }
+      });
+      return roster.length;
+    };
 
     if (this.mode === 'stunt') {
       // TEMPPURATA: Pilkon K-Citymarket Cone Slalom / Gymkhana!
@@ -767,62 +844,60 @@ class GameApp {
       const course = STUNT_COURSES[this.selectedStuntIdx] || STUNT_COURSES[0];
       this.stunt.startCourse(course.id);
       const sp = this.stunt.startSpawn;
-      const sideX = -Math.sin(sp.angle) * 5.2;
-      const sideY = Math.cos(sp.angle) * 5.2;
-      const localAtSecond = isNet2P && this.net.isGuest;
+      const fwdX = Math.cos(sp.angle);
+      const fwdY = Math.sin(sp.angle);
+      const sideX = -Math.sin(sp.angle);
+      const sideY = Math.cos(sp.angle);
 
-      const p1 = new Car({
-        id: 'player',
-        name: isNet2P ? (this.net.isHost ? 'Sinä (P1)' : 'Sinä (P2)') : is2P ? 'Pelaaja 1' : 'Sinä',
-        role: 'player',
-        color: p1Color,
-        x: localAtSecond ? sp.x + sideX : sp.x,
-        y: localAtSecond ? sp.y + sideY : sp.y,
-        angle: sp.angle,
-      });
-      p1.oilCount = 0;
-      p1.missileCount = 0;
-      this.players.push(p1);
-      this.cars.push(p1);
-      this.playerCar = p1;
-
-      if (isNet2P) {
-        const rem = new Car({
-          id: 'remote_player',
-          name: this.net.isHost ? 'P2 (iPhone)' : 'P1 (iPhone)',
-          role: 'remote',
-          color: p2Color,
-          x: localAtSecond ? sp.x : sp.x + sideX,
-          y: localAtSecond ? sp.y : sp.y + sideY,
-          angle: sp.angle,
-        });
-        this.remoteCar = rem;
-        this.cars.push(rem);
-      } else if (is2P) {
-        const p2 = new Car({
-          id: 'player2',
-          name: 'Pelaaja 2',
+      if (isNetMP) {
+        const count = spawnNetRoster((idx) => {
+          const row = Math.floor(idx / 2);
+          const col = idx % 2 === 0 ? -2.6 : 2.6;
+          return {
+            x: sp.x - fwdX * row * 7.5 + sideX * col,
+            y: sp.y - fwdY * row * 7.5 + sideY * col,
+            angle: sp.angle,
+          };
+        }, 'none');
+        this.showToast(`📱 ${count}P TEMPPURATA: ${course.name} — Pilkon Citymarket!`);
+      } else {
+        const p1 = new Car({
+          id: 'player',
+          name: is2P ? 'Pelaaja 1' : 'Sinä',
           role: 'player',
-          color: p2Color,
-          x: sp.x + sideX,
-          y: sp.y + sideY,
+          color: p1Color,
+          x: sp.x,
+          y: sp.y,
           angle: sp.angle,
         });
-        p2.oilCount = 0;
-        p2.missileCount = 0;
-        this.players.push(p2);
-        this.cars.push(p2);
+        p1.oilCount = 0;
+        p1.missileCount = 0;
+        this.players.push(p1);
+        this.cars.push(p1);
+        this.playerCar = p1;
+
+        if (is2P) {
+          const p2 = new Car({
+            id: 'player2',
+            name: 'Pelaaja 2',
+            role: 'player',
+            color: p2Color,
+            x: sp.x + sideX * 5.2,
+            y: sp.y + sideY * 5.2,
+            angle: sp.angle,
+          });
+          p2.oilCount = 0;
+          p2.missileCount = 0;
+          this.players.push(p2);
+          this.cars.push(p2);
+        }
+        this.showToast(`🚧 Pilkon Citymarket: ${course.name} — Pujottele kartiot kaatamatta!`);
       }
 
       this.state = 'countdown';
       this.countdownTimer = 2.6;
       this.lastCountdownBeep = 4;
       this.ui.countdown.classList.remove('hidden');
-      this.showToast(
-        isNet2P
-          ? `📱 2P TEMPPURATA: ${course.name} — Pilkon Citymarket!`
-          : `🚧 Pilkon Citymarket: ${course.name} — Pujottele kartiot kaatamatta!`
-      );
     } else if (this.mode === 'race') {
       const def = TRACK_DEFS[this.selectedTrackIdx];
       this.activeTrack = buildTrack(this.world, def);
@@ -840,54 +915,43 @@ class GameApp {
       this._setMapSize(0);
 
       const grid = this.activeTrack.startGrid;
-      const mySlot = isNet2P && this.net.isGuest ? grid[1] : grid[0];
-      const friendSlot = isNet2P && this.net.isGuest ? grid[0] : grid[1];
-
-      const p1 = new Car({
-        id: 'player',
-        name: isNet2P ? (this.net.isHost ? 'Sinä (P1)' : 'Sinä (P2)') : is2P ? 'Pelaaja 1' : 'Sinä',
-        role: 'player',
-        color: p1Color,
-        x: mySlot.x,
-        y: mySlot.y,
-        angle: mySlot.angle,
-      });
-      this.players.push(p1);
-      this.cars.push(p1);
-      this.playerCar = p1;
-
       let gridCursor = 1;
-      if (isNet2P) {
-        const rem = new Car({
-          id: 'remote_player',
-          name: this.net.isHost ? 'P2 (iPhone)' : 'P1 (iPhone)',
-          role: 'remote',
-          color: p2Color,
-          x: friendSlot.x,
-          y: friendSlot.y,
-          angle: friendSlot.angle,
-        });
-        this.remoteCar = rem;
-        this.cars.push(rem);
-        gridCursor = 2;
-      } else if (is2P) {
-        const p2Slot = grid[1];
-        const p2 = new Car({
-          id: 'player2',
-          name: 'Pelaaja 2',
+
+      if (isNetMP) {
+        gridCursor = spawnNetRoster((idx) => grid[idx % grid.length], 'race');
+      } else {
+        const p1 = new Car({
+          id: 'player',
+          name: is2P ? 'Pelaaja 1' : 'Sinä',
           role: 'player',
-          color: p2Color,
-          x: p2Slot.x,
-          y: p2Slot.y,
-          angle: p2Slot.angle,
+          color: p1Color,
+          x: grid[0].x,
+          y: grid[0].y,
+          angle: grid[0].angle,
         });
-        this.players.push(p2);
-        this.cars.push(p2);
-        gridCursor = 2;
+        this.players.push(p1);
+        this.cars.push(p1);
+        this.playerCar = p1;
+
+        if (is2P) {
+          const p2Slot = grid[1];
+          const p2 = new Car({
+            id: 'player2',
+            name: 'Pelaaja 2',
+            role: 'player',
+            color: p2Color,
+            x: p2Slot.x,
+            y: p2Slot.y,
+            angle: p2Slot.angle,
+          });
+          this.players.push(p2);
+          this.cars.push(p2);
+          gridCursor = 2;
+        }
       }
 
-      const aiColors = otherColors.slice(is2P || isNet2P ? 1 : 0);
-      const maxAI = Math.min(this.numRivals, grid.length - gridCursor);
+      const aiColors = otherColors.slice(is2P ? 1 : 0);
+      const maxAI = Math.min(this.numRivals, Math.max(0, grid.length - gridCursor));
       for (let i = 0; i < maxAI; i++) {
         const prof = CONFIG.RIVAL_PROFILES[i % CONFIG.RIVAL_PROFILES.length];
         const slot = grid[(gridCursor + i) % grid.length];
@@ -912,8 +976,8 @@ class GameApp {
       this.lastCountdownBeep = 4;
       this.ui.countdown.classList.remove('hidden');
       this.showToast(
-        isNet2P
-          ? `📱 2P IPHONE-KISA: ${def.name} — Lycka till!`
+        isNetMP
+          ? `📱 ${this.net.playerCount}P MONINPELIKISA: ${def.name} — Valmiina!`
           : is2P
           ? `👥 KAKSINPELI: ${def.name} • P1 (WASD) vs P2 (Nuolet)!`
           : `🏁 ${def.name} • Taso: ${CONFIG.DIFFICULTIES[this.difficulty]?.label || 'Normaali'}`
@@ -938,53 +1002,52 @@ class GameApp {
           ? { x: -7700, y: -6260, angle: -0.95 }
           : this.world.getNearestRoadSpawn(zone.x, zone.y);
 
-      const sideX = -Math.sin(spawn.angle) * 5.8;
-      const sideY = Math.cos(spawn.angle) * 5.8;
-      const localAtSecond = isNet2P && this.net.isGuest;
+      const fwdX = Math.cos(spawn.angle);
+      const fwdY = Math.sin(spawn.angle);
+      const sideX = -Math.sin(spawn.angle);
+      const sideY = Math.cos(spawn.angle);
 
-      const p1 = new Car({
-        id: 'player',
-        name: isNet2P ? (this.net.isHost ? 'Sinä (P1)' : 'Sinä (P2)') : is2P ? 'Pelaaja 1' : 'Sinä',
-        role: 'player',
-        color: p1Color,
-        x: localAtSecond ? spawn.x + sideX : spawn.x,
-        y: localAtSecond ? spawn.y + sideY : spawn.y,
-        angle: spawn.angle,
-      });
-      p1.oilCount = CONFIG.MAX_OIL;
-      p1.missileCount = CONFIG.MAX_MISSILES;
-      this.players.push(p1);
-      this.cars.push(p1);
-      this.playerCar = p1;
-
-      if (isNet2P) {
-        const rem = new Car({
-          id: 'remote_player',
-          name: this.net.isHost ? 'P2 (iPhone)' : 'P1 (iPhone)',
-          role: 'remote',
-          color: p2Color,
-          x: localAtSecond ? spawn.x : spawn.x + sideX,
-          y: localAtSecond ? spawn.y : spawn.y + sideY,
-          angle: spawn.angle,
-        });
-        rem.oilCount = CONFIG.MAX_OIL;
-        rem.missileCount = CONFIG.MAX_MISSILES;
-        this.remoteCar = rem;
-        this.cars.push(rem);
-      } else if (is2P) {
-        const p2 = new Car({
-          id: 'player2',
-          name: 'Pelaaja 2',
+      if (isNetMP) {
+        spawnNetRoster((idx) => {
+          const row = Math.floor(idx / 2);
+          const col = idx % 2 === 0 ? -3.0 : 3.0;
+          return {
+            x: spawn.x - fwdX * row * 8.0 + sideX * col,
+            y: spawn.y - fwdY * row * 8.0 + sideY * col,
+            angle: spawn.angle,
+          };
+        }, 'free');
+      } else {
+        const p1 = new Car({
+          id: 'player',
+          name: is2P ? 'Pelaaja 1' : 'Sinä',
           role: 'player',
-          color: p2Color,
-          x: spawn.x + sideX,
-          y: spawn.y + sideY,
+          color: p1Color,
+          x: spawn.x,
+          y: spawn.y,
           angle: spawn.angle,
         });
-        p2.oilCount = CONFIG.MAX_OIL;
-        p2.missileCount = CONFIG.MAX_MISSILES;
-        this.players.push(p2);
-        this.cars.push(p2);
+        p1.oilCount = CONFIG.MAX_OIL;
+        p1.missileCount = CONFIG.MAX_MISSILES;
+        this.players.push(p1);
+        this.cars.push(p1);
+        this.playerCar = p1;
+
+        if (is2P) {
+          const p2 = new Car({
+            id: 'player2',
+            name: 'Pelaaja 2',
+            role: 'player',
+            color: p2Color,
+            x: spawn.x + sideX * 5.8,
+            y: spawn.y + sideY * 5.8,
+            angle: spawn.angle,
+          });
+          p2.oilCount = CONFIG.MAX_OIL;
+          p2.missileCount = CONFIG.MAX_MISSILES;
+          this.players.push(p2);
+          this.cars.push(p2);
+        }
       }
 
       maintainFreemodeTraffic(this.world, this.playerCar, this.cars, 18);
@@ -1001,8 +1064,8 @@ class GameApp {
       this.state = 'playing';
       this.ui.countdown.classList.add('hidden');
       this.showToast(
-        isNet2P
-          ? `📱 2P VAPAA AJO: ${zone.name} — Kaverisi näkyy sinisenä nuolena kartalla!`
+        isNetMP
+          ? `📱 ${this.net.playerCount}P VAPAA AJO: ${zone.name} — Kaverit näkyvät kartalla!`
           : is2P
           ? `👥 Vapaa ajo: ${zone.name} — P1 (WASD) & P2 (Nuolet)!`
           : this.police.enabled
@@ -1039,10 +1102,15 @@ class GameApp {
             car.finishTime = this.raceTime;
             if (car.role === 'player') {
               this.sound.playLapFanfare(true);
-              if (this.net.isActive && this.remoteCar && !this.remoteCar.finished) {
+              if (this.net.isActive && this.remoteCars.size > 0) {
+                const allRemDone = [...this.remoteCars.values()].every((rc) => rc.finished);
+                if (allRemDone) {
+                  this._finishRace();
+                  return;
+                }
                 if (this.finishGraceTimer < 0) {
                   this.finishGraceTimer = 7.0;
-                  this.showToast(`🏁 MAALISSA! Odotetaan kaverin maaliintuloa (7s)...`);
+                  this.showToast(`🏁 MAALISSA! Odotetaan muiden maaliintuloa (7s)...`);
                 }
               } else if (this.players.length === 1) {
                 this._finishRace();
@@ -1081,7 +1149,11 @@ class GameApp {
         Math.min(999, distToNext);
     }
 
-    if (this.net.isActive && this.playerCar?.finished && this.remoteCar?.finished) {
+    if (
+      this.net.isActive &&
+      this.playerCar?.finished &&
+      [...this.remoteCars.values()].every((rc) => rc.finished)
+    ) {
       this._finishRace();
       return;
     }
@@ -1158,7 +1230,7 @@ class GameApp {
       this.ui.netStatusBadge.classList.toggle('hidden', !this.net.isActive);
       if (this.net.isActive) {
         const pingTxt = this.net.pingMs > 0 ? ` • ${this.net.pingMs}ms` : '';
-        this.ui.netStatusBadge.textContent = `📱 2P P2P${pingTxt}`;
+        this.ui.netStatusBadge.textContent = `📱 ${this.net.playerCount}P HUONE${pingTxt}`;
       }
     }
     if (this.ui.streetRaceBar) {
@@ -1351,7 +1423,7 @@ class GameApp {
       pl.input = this.input.getDriveInput(i);
       if (this.input.consumePlayerAction(i, 'oil')) {
         if (this.weapons.dropOil(pl, this.sound)) {
-          if (this.net.isActive && i === 0) this.net.send({ type: 'oil' });
+          if (this.net.isActive && i === 0) this.net.sendWeapon('oil');
           if (this.mode === 'free') {
             this.police.reportOffense('ÖLJYLÄIKKÄ KADULLA', 50, this.sound, (m, s) => this.showToast(m, s, i), pl);
           }
@@ -1359,7 +1431,7 @@ class GameApp {
       }
       if (this.input.consumePlayerAction(i, 'missile')) {
         if (this.weapons.fireMissile(pl, this.sound)) {
-          if (this.net.isActive && i === 0) this.net.send({ type: 'missile' });
+          if (this.net.isActive && i === 0) this.net.sendWeapon('missile');
           if (this.mode === 'free') {
             this.police.reportOffense('OHJUKSEN LAUKAISU', 75, this.sound, (m, s) => this.showToast(m, s, i), pl, true);
           }
@@ -1413,7 +1485,7 @@ class GameApp {
     }
 
     if (this.net.isActive) {
-      this.net.tick(dt, this.playerCar, this.remoteCar, aiCars);
+      this.net.tick(dt, this.playerCar, this.remoteCars, aiCars);
     }
 
     resolveWorldCollisions(
@@ -1443,7 +1515,7 @@ class GameApp {
     );
 
     if (this.stunt.active) {
-      const stuntCars = this.remoteCar ? [...this.players, this.remoteCar] : this.players;
+      const stuntCars = this.remoteCars.size > 0 ? [...this.players, ...this.remoteCars.values()] : this.players;
       this.stunt.update(
         dt,
         stuntCars,

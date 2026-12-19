@@ -207,7 +207,7 @@
     <div id="menuOverlay" class="overlay">
       <div class="menu-card">
         <div class="brand-header">
-          <div class="badge-retro">JOENSUU 3D • MINI COOPER EDITION • <span id="menuVersionBadge">v1.7.2</span></div>
+          <div class="badge-retro">JOENSUU 3D • MINI COOPER EDITION • <span id="menuVersionBadge">v1.8.0</span></div>
           <h1>SLICK <span>'N'</span> SLIDE</h1>
           <p class="subtitle">Aja vapaasti Torilta lentoasemalle, temppuile Pilkon Citymarketissa tai kisaa kaduilla!</p>
         </div>
@@ -218,36 +218,46 @@
         </div>
 
         <div id="menuContent" class="menu-content hidden">
-          <!-- Player Count Selector (1P / 2P Wireless iPhone / 2P Same Keyboard) -->
+          <!-- Player Count Selector (1P / Multi-iPhone Party Room / 2P Same Keyboard) -->
           <div class="player-toggle-row player-toggle-3">
             <button id="btn1P" class="player-mode-btn active" data-players="1">👤 1 PELAAJA</button>
-            <button id="btn2PWireless" class="player-mode-btn" data-players="wireless">📱 2P IPHONE (Langaton)</button>
+            <button id="btn2PWireless" class="player-mode-btn" data-players="wireless">📱 MONINPELI (2–8 iPhonea)</button>
             <button id="btn2P" class="player-mode-btn" data-players="2">⌨️ 2P Sama kone</button>
           </div>
 
-          <!-- WIRELESS 2-IPHONE P2P LOBBY (WebRTC 4-Digit Room Code + Offline LAN Fallback!) -->
+          <!-- WIRELESS MULTI-IPHONE PARTY LOBBY (2-8 Players on ONE 4-Digit Room Code!) -->
           <div id="wirelessLobby" class="wireless-lobby hidden">
             <div class="wl-head">
-              <div class="wl-title">📱 LANGATON KAKSINPELI (iPhone ↔ iPhone / Mac)</div>
-              <div id="wlStatus" class="wl-status">Luo huone yhdellä iPhonella ja liity toisella!</div>
+              <div class="wl-title">📱 MONINPELIHUONE (2–8 iPhonea / Macia)</div>
+              <div id="wlStatus" class="wl-status">Luo pelihuone ja jaa 4-numeroinen koodi kaikille!</div>
+            </div>
+
+            <div class="wl-name-row">
+              <label for="wlNameInput" class="wl-box-label">KUSKIN NIMI (VALINNAINEN)</label>
+              <input id="wlNameInput" type="text" maxlength="14" placeholder="esim. Petri" class="wl-input wl-name-input" />
             </div>
 
             <div class="wl-room-grid">
               <div class="wl-box">
-                <div class="wl-box-label">1. ISÄNTÄ (PELAAJA 1)</div>
-                <button id="btnNetHost" class="wl-btn primary">📡 LUO HUONE</button>
+                <div class="wl-box-label">1. ISÄNTÄ — LUO HUONE</div>
+                <button id="btnNetHost" class="wl-btn primary">📡 LUO PELIHUONE</button>
                 <div id="wlRoomCodeWrap" class="wl-code-box hidden">
-                  <span>HUONEKOODI</span>
+                  <span>JAA KOODI</span>
                   <strong id="wlRoomCode">----</strong>
                 </div>
               </div>
               <div class="wl-box">
-                <div class="wl-box-label">2. VIERAS (PELAAJA 2)</div>
+                <div class="wl-box-label">2. KAVERIT — LIITY KOODILLA</div>
                 <div class="wl-join-row">
                   <input id="wlJoinInput" type="text" inputmode="numeric" maxlength="6" placeholder="Koodi esim. 4821" class="wl-input" />
                   <button id="btnNetJoin" class="wl-btn cyan">🔗 LIITY</button>
                 </div>
               </div>
+            </div>
+
+            <div id="wlRosterWrap" class="wl-roster-wrap hidden">
+              <div class="wl-box-label">PELAAJAT HUONEESSA (<span id="wlPlayerCount">1</span>/8)</div>
+              <div id="wlRoster" class="wl-roster"></div>
             </div>
 
             <div class="wl-footer-row">

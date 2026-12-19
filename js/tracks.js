@@ -320,11 +320,11 @@ export function buildTrack(world, trackDef) {
   }
 
   const startGrid = [];
-  for (let slot = 0; slot < 6; slot++) {
+  for (let slot = 0; slot < 12; slot++) {
     const backSteps = 2 + Math.floor(slot / 2) * 2;
-    const idx = (rotatedPoints.length - backSteps) % rotatedPoints.length;
+    const idx = (rotatedPoints.length - backSteps + rotatedPoints.length * 4) % rotatedPoints.length;
     const pt = rotatedPoints[idx];
-    const side = slot % 2 === 0 ? -2.8 : 2.8;
+    const side = slot % 2 === 0 ? -3.4 : 3.4;
     startGrid.push({
       x: pt.x - Math.sin(pt.angle) * side,
       y: pt.y + Math.cos(pt.angle) * side,

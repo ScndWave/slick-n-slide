@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.7.2',
+  VERSION: 'v1.8.0',
   LAST_CHANGE:
-    'Korjattu jäätymisbugi (🏁-katukisat & sillat) + automaattinen PWA-päivitys iPhonelle (Network-First + Päivitä-nappi)',
+    'Moninpelitila (2–8 iPhonea samaan pelihuoneeseen yhdellä 4-numeron koodilla!), kuskin nimi, live-pelaajalista ja synkronoidut aseet & kisat!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,

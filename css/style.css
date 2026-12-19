@@ -1335,6 +1335,62 @@ body,
   gap: 6px;
 }
 
+.wl-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.wl-name-input {
+  max-width: 190px;
+  padding: 6px 10px;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+}
+
+.wl-roster-wrap {
+  margin-top: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(11, 15, 23, 0.72);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.wl-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.wl-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 11px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.wl-player-chip.is-me {
+  border-color: var(--accent-gold);
+  background: rgba(255, 214, 10, 0.14);
+  color: #fef08a;
+}
+
+.wl-chip-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+}
+
 .wl-input {
   flex: 1;
   min-width: 0;
