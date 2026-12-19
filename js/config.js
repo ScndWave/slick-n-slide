@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.7.0',
+  VERSION: 'v1.7.1',
   LAST_CHANGE:
-    'Langaton 2P iPhone-kaksinpeli (WebRTC P2P + 4-numeron huonekoodi / Offline LAN), isommat Mini Cooperit, laaja zoom-säätö (🔍−/🔍+) ja spontaanit katukisat vapaassa ajossa!',
+    'Korjattu jäätymisbugi katukisan käynnistyksessä (🏁-autot) ja sillalta pudotessa',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,

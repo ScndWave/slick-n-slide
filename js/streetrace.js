@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { dijkstraPath } from './tracks.js';
 
 function angleDiff(a, b) {
   let d = b - a;
@@ -171,18 +172,31 @@ export class StreetRaceManager {
     }
     if (bestTarget === -1) return false;
 
-    const pathRes = world.dijkstraPath(startNode, bestTarget);
-    if (!pathRes || !pathRes.pts || pathRes.pts.length < 6) return false;
+    const steps = dijkstraPath(world, startNode, bestTarget, -1, 1800);
+    if (!steps || steps.length < 2) return false;
+
+    // Flatten road edge polylines in traversal order
+    const rawPts = [];
+    for (let i = 0; i < steps.length; i++) {
+      const st = steps[i];
+      const edge = world.roadEdges[st.edgeIdx];
+      if (!edge || !edge.pts || !edge.pts.length) continue;
+      const ePts = edge.a === st.from ? edge.pts : [...edge.pts].reverse();
+      for (let k = 0; k < ePts.length; k++) {
+        rawPts.push(ePts[k]);
+      }
+    }
+    if (rawPts.length < 4) return false;
 
     // Simplify & store route points
     const pts = [];
-    for (let i = 0; i < pathRes.pts.length; i++) {
-      const p = pathRes.pts[i];
+    for (let i = 0; i < rawPts.length; i++) {
+      const p = rawPts[i];
       if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1].x, p[1] - pts[pts.length - 1].y) >= 8) {
         pts.push({ x: p[0], y: p[1] });
       }
     }
-    const last = pathRes.pts[pathRes.pts.length - 1];
+    const last = rawPts[rawPts.length - 1];
     pts.push({ x: last[0], y: last[1] });
 
     if (!car.isSportRacer) assignSportRacerMeta(car);

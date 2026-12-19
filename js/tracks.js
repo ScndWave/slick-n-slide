@@ -88,7 +88,7 @@ export const TRACK_DEFS = [
   },
 ];
 
-function dijkstraPath(world, src, dst, blockedEdge = -1, maxDist = 4500) {
+export function dijkstraPath(world, src, dst, blockedEdge = -1, maxDist = 4500) {
   const n = world.graphNodes.length;
   if (src < 0 || dst < 0 || src >= n || dst >= n) return null;
   if (src === dst) return [];

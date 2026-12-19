@@ -106,9 +106,11 @@ export function resolveWorldCollisions(
   // 4. Car-to-car arcade collisions
   const minDist = r * 2.02;
   for (let i = 0; i < cars.length; i++) {
+    const a = cars[i];
+    if (a.hazardState) continue;
     for (let j = i + 1; j < cars.length; j++) {
-      const a = cars[i];
       const c = cars[j];
+      if (c.hazardState) continue;
       const dx = c.x - a.x;
       const dy = c.y - a.y;
       const distSq = dx * dx + dy * dy;

@@ -1364,7 +1364,12 @@ class GameApp {
       }
       this.police.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s, 0));
       if (!this.net.isActive && this.players.length === 1) {
-        this.streetRace.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s, 0));
+        try {
+          this.streetRace.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s, 0));
+        } catch (err) {
+          console.error('StreetRace error:', err);
+          this.streetRace.reset();
+        }
       }
     }
 
@@ -1466,7 +1471,11 @@ class GameApp {
     try {
       this.world.beginFrame();
       this._step(dt);
+    } catch (err) {
+      console.error('Game step error:', err);
+    }
 
+    try {
       if (this.world.loadedSectors.size > 0) {
         const renderPlayers = this.state === 'menu' ? [] : this.players;
         const srObj = this.mode === 'free' && this.streetRace.active ? this.streetRace : null;
@@ -1496,7 +1505,7 @@ class GameApp {
         }
       }
     } catch (err) {
-      console.error('Game loop error:', err);
+      console.error('Game render error:', err);
     }
   }
 }

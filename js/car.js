@@ -160,9 +160,11 @@ export class Car {
     this.fallZ = 0;
     this.fallVz = 0;
     this.wasOnBridge = false;
+    this.onBridge = false;
+    this.onRoad = true;
     this.spinoutTimer = 0;
     this.oilSlipTimer = 0;
-    this.respawnGraceTimer = 1.6;
+    this.respawnGraceTimer = 1.8;
     this.prevRearLeft = null;
     this.prevRearRight = null;
   }
