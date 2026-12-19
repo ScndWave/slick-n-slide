@@ -95,6 +95,13 @@
           <span>🚨 PIDÄTETÄÄN! KARKAA!</span>
           <div class="busted-track"><div id="bustedFill" class="busted-fill"></div></div>
         </div>
+        <div id="streetRaceBar" class="street-race-bar hidden">
+          <span>🏁</span>
+          <span id="streetRaceRival" class="sr-rival">KATUKISA</span>
+          <span id="streetRaceDist" class="sr-dist mono">500m</span>
+          <span id="streetRaceLead" class="sr-lead">JOHDAT!</span>
+        </div>
+        <div id="netStatusBadge" class="net-status-badge hidden">📡 P2P • 15ms</div>
         <div id="streamBadge" class="stream-badge hidden">📡 Ladataan uutta Joensuun aluetta...</div>
       </div>
 
@@ -102,7 +109,8 @@
       <div class="hud-top-right">
         <div class="hud-actions">
           <button id="btnCamMode" class="icon-btn active-toggle" title="Kuvakulma: Takaviisto 3D / Ylhäältä (V)">🎥 3D</button>
-          <button id="btnZoom" class="icon-btn" title="Kamera-zoom (C)">🔍</button>
+          <button id="btnZoomOut" class="icon-btn" title="Loitonna näkymää (näe enemmän tiestöä)">🔍−</button>
+          <button id="btnZoomIn" class="icon-btn" title="Lähennä näkymää">🔍+</button>
           <button id="btnTouchToggle" class="icon-btn" title="Kosketusohjaimet">📱</button>
           <button id="btnMute" class="icon-btn" title="Äänet (M)">🔊</button>
           <button id="btnPause" class="icon-btn" title="Tauko (Esc)">⏸</button>
@@ -210,10 +218,53 @@
         </div>
 
         <div id="menuContent" class="menu-content hidden">
-          <!-- Player Count Selector (1P / 2P Split-Screen) -->
-          <div class="player-toggle-row">
+          <!-- Player Count Selector (1P / 2P Wireless iPhone / 2P Same Keyboard) -->
+          <div class="player-toggle-row player-toggle-3">
             <button id="btn1P" class="player-mode-btn active" data-players="1">👤 1 PELAAJA</button>
-            <button id="btn2P" class="player-mode-btn" data-players="2">👥 2 PELAAJAA (Jaettu ruutu • WASD vs Nuolet)</button>
+            <button id="btn2PWireless" class="player-mode-btn" data-players="wireless">📱 2P IPHONE (Langaton)</button>
+            <button id="btn2P" class="player-mode-btn" data-players="2">⌨️ 2P Sama kone</button>
+          </div>
+
+          <!-- WIRELESS 2-IPHONE P2P LOBBY (WebRTC 4-Digit Room Code + Offline LAN Fallback!) -->
+          <div id="wirelessLobby" class="wireless-lobby hidden">
+            <div class="wl-head">
+              <div class="wl-title">📱 LANGATON KAKSINPELI (iPhone ↔ iPhone / Mac)</div>
+              <div id="wlStatus" class="wl-status">Luo huone yhdellä iPhonella ja liity toisella!</div>
+            </div>
+
+            <div class="wl-room-grid">
+              <div class="wl-box">
+                <div class="wl-box-label">1. ISÄNTÄ (PELAAJA 1)</div>
+                <button id="btnNetHost" class="wl-btn primary">📡 LUO HUONE</button>
+                <div id="wlRoomCodeWrap" class="wl-code-box hidden">
+                  <span>HUONEKOODI</span>
+                  <strong id="wlRoomCode">----</strong>
+                </div>
+              </div>
+              <div class="wl-box">
+                <div class="wl-box-label">2. VIERAS (PELAAJA 2)</div>
+                <div class="wl-join-row">
+                  <input id="wlJoinInput" type="text" inputmode="numeric" maxlength="6" placeholder="Koodi esim. 4821" class="wl-input" />
+                  <button id="btnNetJoin" class="wl-btn cyan">🔗 LIITY</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wl-footer-row">
+              <button id="btnToggleOfflineLan" class="wl-link-btn" type="button">📶 Ilman nettiä (Offline Wi-Fi / AirDrop) ▾</button>
+              <button id="btnNetDisconnect" class="wl-link-btn danger hidden" type="button">✕ Katkaise yhteys</button>
+            </div>
+
+            <div id="wlOfflineBox" class="wl-offline-box hidden">
+              <div class="wl-off-hint">Toimii täysin ilman nettiyhteyttä (esim. iPhonen Oma hotspot)! Kopioi koodi AirDropilla / Viestillä:</div>
+              <div class="wl-off-actions">
+                <button id="btnOffHost" class="wl-btn small">1. Luo kutsu (P1)</button>
+                <button id="btnOffGuest" class="wl-btn small cyan">2. Vastaa kutsuun (P2)</button>
+                <button id="btnOffComplete" class="wl-btn small">3. Hyväksy vastaus (P1)</button>
+              </div>
+              <textarea id="wlOffOut" class="wl-textarea" rows="2" readonly placeholder="Luotu kutsu- tai vastauskoodi ilmestyy tähän (napauta kopioidaksesi)..."></textarea>
+              <textarea id="wlOffIn" class="wl-textarea" rows="2" placeholder="Liitä kaverin lähettämä koodi tähän..."></textarea>
+            </div>
           </div>
 
           <div id="twoPlayerHint" class="two-p-hint hidden">

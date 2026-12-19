@@ -52,6 +52,17 @@ export class Renderer {
 
   cycleZoom() {
     this.zoomIdx = (this.zoomIdx + 1) % CONFIG.ZOOM_LEVELS.length;
+    return { idx: this.zoomIdx, label: CONFIG.ZOOM_LABELS?.[this.zoomIdx] || '' };
+  }
+
+  zoomOut() {
+    this.zoomIdx = Math.max(0, this.zoomIdx - 1);
+    return { idx: this.zoomIdx, label: CONFIG.ZOOM_LABELS?.[this.zoomIdx] || '' };
+  }
+
+  zoomIn() {
+    this.zoomIdx = Math.min(CONFIG.ZOOM_LEVELS.length - 1, this.zoomIdx + 1);
+    return { idx: this.zoomIdx, label: CONFIG.ZOOM_LABELS?.[this.zoomIdx] || '' };
   }
 
   toggleCameraMode() {
@@ -134,7 +145,7 @@ export class Renderer {
   /**
    * Renders either full-screen 1-Player view OR side-by-side Split-Screen 2-Player view!
    */
-  renderWorld(world, track, cars, weapons, particles, players, timeSec, bustedProgress = 0, stunt = null) {
+  renderWorld(world, track, cars, weapons, particles, players, timeSec, bustedProgress = 0, stunt = null, streetRace = null) {
     const ctx = this.ctx;
     const w = this.viewW;
     const h = this.viewH;
@@ -155,7 +166,8 @@ export class Renderer {
         timeSec,
         bustedProgress,
         false,
-        stunt
+        stunt,
+        streetRace
       );
       return;
     }
@@ -175,7 +187,8 @@ export class Renderer {
       timeSec,
       bustedProgress,
       true,
-      stunt
+      stunt,
+      streetRace
     );
     this._renderViewport(
       ctx,
@@ -190,7 +203,8 @@ export class Renderer {
       timeSec,
       0,
       true,
-      stunt
+      stunt,
+      streetRace
     );
 
     // Crisp glowing center divider between P1 and P2 screens
@@ -215,7 +229,8 @@ export class Renderer {
     timeSec,
     bustedProgress,
     isSplit,
-    stunt = null
+    stunt = null,
+    streetRace = null
   ) {
     const zoom = cam.currentZoom;
     const isChase = this.cameraMode === 'chase3d';
@@ -268,6 +283,9 @@ export class Renderer {
     }
     if (stunt && stunt.active && !stunt.freePlay) {
       this._drawStuntGroundOverlay(ctx, stunt, timeSec);
+    }
+    if (streetRace && streetRace.active) {
+      this._drawStreetRaceGroundOverlay(ctx, streetRace, timeSec);
     }
 
     particles.drawSkids(ctx);
@@ -337,12 +355,14 @@ export class Renderer {
       ctx.fillRect(vp.x, vp.y, vp.w, vp.h * 0.22);
     }
 
-    // Directional checkpoint or stunt-gate arrow for this viewport's player
+    // Directional checkpoint, stunt-gate, or street-race finish arrow for this viewport's player
     const guideTarget =
       track && focusCar && !focusCar.finished
         ? track.checkpoints[focusCar.nextCheckpoint]
         : stunt && stunt.active && !stunt.freePlay && !stunt.finished && focusCar
         ? stunt.gates[stunt.nextGateIdx]
+        : streetRace && streetRace.active && streetRace.finish && focusCar
+        ? streetRace.finish
         : null;
 
     if (guideTarget && focusCar) {
@@ -541,7 +561,7 @@ export class Renderer {
       );
     }
 
-    // 3. Wide-stance Mini Cooper corner wheels (pushed right out to the 4 corners!)
+    // 3. Wide-stance Mini Cooper corner wheels (chunky & clearly visible!)
     for (const [wx, wy] of [
       [L * 0.33, -W * 0.49],
       [L * 0.33, W * 0.49],
@@ -550,20 +570,20 @@ export class Renderer {
     ]) {
       drawPrism(
         [
-          [wx + 0.4, wy - 0.16],
-          [wx + 0.4, wy + 0.16],
-          [wx - 0.4, wy + 0.16],
-          [wx - 0.4, wy - 0.16],
+          [wx + 0.5, wy - 0.2],
+          [wx + 0.5, wy + 0.2],
+          [wx - 0.5, wy + 0.2],
+          [wx - 0.5, wy - 0.2],
         ],
         0.0,
-        0.52,
+        0.64,
         ['#111827', '#090d14', '#111827', '#090d14'],
         '#1e293b',
         null
       );
     }
 
-    // 4. Lower 3D Mini Cooper Body (stubby, boxy-cute bulldog chassis z = 0.24 -> 1.06)
+    // 4. Lower 3D Mini Cooper Body (chunky, bold bulldog chassis z = 0.28 -> 1.28)
     const bodyLocal = [
       [L * 0.5, -W * 0.48],
       [L * 0.5, W * 0.48],
@@ -577,8 +597,8 @@ export class Renderer {
 
     drawPrism(
       bodyLocal,
-      0.24,
-      1.06,
+      0.28,
+      1.28,
       [frontRearCol, sideCol, frontRearCol, sideCol],
       isPolice ? '#f8fafc' : bodyCol,
       'rgba(10, 15, 25, 0.55)'
@@ -586,27 +606,27 @@ export class Renderer {
 
     // Classic Mini Cooper Black Wheel-Arch Side Skirt accent + Twin Bonnet Stripes!
     if (isPolice) {
-      drawQuad(pt(L * 0.5, -W * 0.47, 1.07), pt(L * 0.5, W * 0.47, 1.07), pt(L * 0.2, W * 0.47, 1.07), pt(L * 0.2, -W * 0.47, 1.07), '#1d4ed8');
-      drawQuad(pt(-L * 0.28, -W * 0.47, 1.07), pt(-L * 0.28, W * 0.47, 1.07), pt(-L * 0.5, W * 0.47, 1.07), pt(-L * 0.5, -W * 0.47, 1.07), '#1d4ed8');
-    } else if (car.role !== 'traffic') {
+      drawQuad(pt(L * 0.5, -W * 0.47, 1.29), pt(L * 0.5, W * 0.47, 1.29), pt(L * 0.2, W * 0.47, 1.29), pt(L * 0.2, -W * 0.47, 1.29), '#1d4ed8');
+      drawQuad(pt(-L * 0.28, -W * 0.47, 1.29), pt(-L * 0.28, W * 0.47, 1.29), pt(-L * 0.5, W * 0.47, 1.29), pt(-L * 0.5, -W * 0.47, 1.29), '#1d4ed8');
+    } else if (car.role !== 'traffic' || car.isSportRacer) {
       // Iconic TWIN Mini Cooper bonnet stripes on the hood!
-      drawQuad(pt(L * 0.48, -W * 0.28, 1.07), pt(L * 0.48, -W * 0.13, 1.07), pt(L * 0.16, -W * 0.13, 1.07), pt(L * 0.16, -W * 0.28, 1.07), car.color.stripe);
-      drawQuad(pt(L * 0.48, W * 0.13, 1.07), pt(L * 0.48, W * 0.28, 1.07), pt(L * 0.16, W * 0.28, 1.07), pt(L * 0.16, W * 0.13, 1.07), car.color.stripe);
+      drawQuad(pt(L * 0.48, -W * 0.28, 1.29), pt(L * 0.48, -W * 0.13, 1.29), pt(L * 0.16, -W * 0.13, 1.29), pt(L * 0.16, -W * 0.28, 1.29), car.color.stripe);
+      drawQuad(pt(L * 0.48, W * 0.13, 1.29), pt(L * 0.48, W * 0.28, 1.29), pt(L * 0.16, W * 0.28, 1.29), pt(L * 0.16, W * 0.13, 1.29), car.color.stripe);
     }
 
     // Iconic wide dark Mini front grille + protruding ROUND Chrome Headlights!
     drawQuad(
-      pt(L * 0.506, -W * 0.26, 0.42),
-      pt(L * 0.506, W * 0.26, 0.42),
-      pt(L * 0.506, W * 0.24, 0.78),
-      pt(L * 0.506, -W * 0.24, 0.78),
+      pt(L * 0.506, -W * 0.26, 0.48),
+      pt(L * 0.506, W * 0.26, 0.48),
+      pt(L * 0.506, W * 0.24, 0.94),
+      pt(L * 0.506, -W * 0.24, 0.94),
       '#0f172a',
       '#cbd5e1',
       1.0
     );
-    const hlR = Math.max(2.2, proj.zoom * 0.34);
+    const hlR = Math.max(2.6, proj.zoom * 0.42);
     for (const sy of [-W * 0.34, W * 0.34]) {
-      const hPos = pt(L * 0.51, sy, 0.84);
+      const hPos = pt(L * 0.51, sy, 1.0);
       ctx.fillStyle = '#fef9c3';
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 1.2;
@@ -618,39 +638,36 @@ export class Renderer {
 
     // Mini Cooper Rear Hatch: vertical oval Brake Lights + Twin Center Chrome Exhaust Tips!
     const tlColor = braking ? '#ff2d20' : '#991b1b';
-    drawQuad(pt(-L * 0.506, -W * 0.42, 0.54), pt(-L * 0.506, -W * 0.22, 0.54), pt(-L * 0.506, -W * 0.22, 0.92), pt(-L * 0.506, -W * 0.42, 0.92), tlColor, '#cbd5e1', 0.7);
-    drawQuad(pt(-L * 0.506, W * 0.22, 0.54), pt(-L * 0.506, W * 0.42, 0.54), pt(-L * 0.506, W * 0.42, 0.92), pt(-L * 0.506, W * 0.22, 0.92), tlColor, '#cbd5e1', 0.7);
-    // Twin center exhaust tips (classic Cooper S signature!)
-    for (const ey of [-0.14, 0.14]) {
-      const ex = pt(-L * 0.51, ey, 0.34);
+    drawQuad(pt(-L * 0.506, -W * 0.42, 0.64), pt(-L * 0.506, -W * 0.22, 0.64), pt(-L * 0.506, -W * 0.22, 1.1), pt(-L * 0.506, -W * 0.42, 1.1), tlColor, '#cbd5e1', 0.7);
+    drawQuad(pt(-L * 0.506, W * 0.22, 0.64), pt(-L * 0.506, W * 0.42, 0.64), pt(-L * 0.506, W * 0.42, 1.1), pt(-L * 0.506, W * 0.22, 1.1), tlColor, '#cbd5e1', 0.7);
+    for (const ey of [-0.18, 0.18]) {
+      const ex = pt(-L * 0.51, ey, 0.4);
       ctx.fillStyle = '#cbd5e1';
       ctx.beginPath();
-      ctx.arc(ex.x, ex.y, Math.max(1.3, proj.zoom * 0.16), 0, Math.PI * 2);
+      ctx.arc(ex.x, ex.y, Math.max(1.5, proj.zoom * 0.2), 0, Math.PI * 2);
       ctx.fill();
     }
 
     // 5. Iconic Mini Cooper Upright Hatchback Greenhouse + CONTRAST FLAT FLOATING ROOF!
-    // Notice the rear glass goes almost all the way back to the rear bumper (true hatchback!),
-    // with steep upright windshield and flat contrast white/black roof!
     const cabBase = [
       [L * 0.18, -W * 0.44],
       [L * 0.18, W * 0.44],
       [-L * 0.44, W * 0.44],
       [-L * 0.44, -W * 0.44],
-    ].map(([lx, ly]) => pt(lx, ly, 1.06));
+    ].map(([lx, ly]) => pt(lx, ly, 1.28));
 
     const cabTop = [
       [L * 0.04, -W * 0.39],
       [L * 0.04, W * 0.39],
       [-L * 0.36, W * 0.39],
       [-L * 0.36, -W * 0.39],
-    ].map(([lx, ly]) => pt(lx, ly, 1.88));
+    ].map(([lx, ly]) => pt(lx, ly, 2.24));
 
     const glassColors = [
-      'rgba(125, 211, 252, 0.74)', // steep Mini windshield
-      'rgba(15, 23, 42, 0.9)',     // dark wraparound right side glass + black pillars
-      'rgba(30, 41, 59, 0.88)',    // upright hatchback rear glass
-      'rgba(15, 23, 42, 0.9)',     // dark wraparound left side glass
+      'rgba(125, 211, 252, 0.74)',
+      'rgba(15, 23, 42, 0.9)',
+      'rgba(30, 41, 59, 0.88)',
+      'rgba(15, 23, 42, 0.9)',
     ];
     const cabFaces = [];
     for (let k = 0; k < 4; k++) {
@@ -662,15 +679,14 @@ export class Renderer {
       drawQuad(cabBase[f.k], cabBase[f.nk], cabTop[f.nk], cabTop[f.k], glassColors[f.k], '#090d14', 0.95);
     }
 
-    // Contrast FLAT FLOATING MINI ROOF (White or Black!) with crisp visor overhang
+    // Contrast FLAT FLOATING MINI ROOF (White or Black!)
     drawQuad(cabTop[0], cabTop[1], cabTop[2], cabTop[3], roofCol, 'rgba(15, 23, 42, 0.45)', 1.1);
-    // Subtle dark sunroof glass panel on player & AI Minis
-    if (!isPolice && car.role !== 'traffic') {
+    if (!isPolice && (car.role !== 'traffic' || car.isSportRacer)) {
       drawQuad(
-        pt(L * 0.0, -W * 0.25, 1.89),
-        pt(L * 0.0, W * 0.25, 1.89),
-        pt(-L * 0.22, W * 0.25, 1.89),
-        pt(-L * 0.22, -W * 0.25, 1.89),
+        pt(L * 0.0, -W * 0.25, 2.25),
+        pt(L * 0.0, W * 0.25, 2.25),
+        pt(-L * 0.22, W * 0.25, 2.25),
+        pt(-L * 0.22, -W * 0.25, 2.25),
         'rgba(15, 23, 42, 0.55)'
       );
     }
@@ -682,18 +698,18 @@ export class Renderer {
         [
           [-0.02, -W * 0.3],
           [-0.02, W * 0.3],
-          [-0.32, W * 0.3],
-          [-0.32, -W * 0.3],
+          [-0.36, W * 0.3],
+          [-0.36, -W * 0.3],
         ],
-        1.88,
-        2.18,
+        2.24,
+        2.62,
         ['#1e293b', '#ef4444', '#1e293b', '#38bdf8'],
         flashBlue ? '#38bdf8' : '#ef4444',
         '#0f172a'
       );
       if (car.sirenActive) {
-        const beacon = pt(-0.17, 0, 2.2);
-        const haloR = Math.max(14, proj.zoom * 3.4);
+        const beacon = pt(-0.18, 0, 2.65);
+        const haloR = Math.max(14, proj.zoom * 3.8);
         const grad = ctx.createRadialGradient(beacon.x, beacon.y, 1, beacon.x, beacon.y, haloR);
         grad.addColorStop(0, flashBlue ? 'rgba(56, 189, 248, 0.72)' : 'rgba(239, 68, 68, 0.72)');
         grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -705,36 +721,95 @@ export class Renderer {
     }
 
     if (car.turboTimer > 0) {
-      const pTop = pt(0, 0, 1.2);
+      const pTop = pt(0, 0, 1.45);
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(pTop.x, pTop.y, proj.zoom * 2.4, 0, Math.PI * 2);
+      ctx.arc(pTop.x, pTop.y, proj.zoom * 2.8, 0, Math.PI * 2);
       ctx.stroke();
     }
 
     ctx.restore();
 
-    // Floating labels for Rivals, Police, and P1/P2 in Split-Screen!
-    if (car.role === 'ai' || isPolice || (proj.isSplit && car.role === 'player')) {
-      const labelPos = pt(0, 0, 2.8);
+    // Floating labels for Rivals, Police, Remote iPhone 2P Friend, Street Racers & Split-Screen!
+    if (
+      car.role === 'ai' ||
+      car.role === 'remote' ||
+      isPolice ||
+      car.streetRacing ||
+      car.isSportRacer ||
+      (proj.isSplit && car.role === 'player')
+    ) {
+      const labelPos = pt(0, 0, 3.35);
+      const labelTxt =
+        car.role === 'remote'
+          ? `📱 ${car.name}`
+          : car.streetRacing
+          ? `🏁 ${car.name}`
+          : car.isSportRacer && car.role === 'traffic'
+          ? '🏁'
+          : car.name;
       ctx.save();
       ctx.font = '900 11px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(8, 12, 20, 0.88)';
-      ctx.fillText(car.name, labelPos.x + 1, labelPos.y + 1);
+      ctx.fillText(labelTxt, labelPos.x + 1, labelPos.y + 1);
       ctx.fillStyle = isPolice
         ? car.sirenActive
           ? '#38bdf8'
           : '#cbd5e1'
+        : car.role === 'remote'
+        ? '#22d3ee'
+        : car.streetRacing
+        ? '#fb923c'
         : car.id === 'player'
         ? '#ffd60a'
         : car.id === 'player2'
         ? '#22d3ee'
         : '#f8fafc';
-      ctx.fillText(car.name, labelPos.x, labelPos.y);
+      ctx.fillText(labelTxt, labelPos.x, labelPos.y);
       ctx.restore();
     }
+  }
+
+  _drawStreetRaceGroundOverlay(ctx, sr, timeSec) {
+    if (!sr.routePts || sr.routePts.length < 2) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(sr.routePts[0].x, sr.routePts[0].y);
+    for (let i = 1; i < sr.routePts.length; i++) {
+      ctx.lineTo(sr.routePts[i].x, sr.routePts[i].y);
+    }
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.28)';
+    ctx.lineWidth = 14;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.setLineDash([8, 8]);
+    ctx.lineDashOffset = -timeSec * 28;
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (sr.finish) {
+      const f = sr.finish;
+      const pulse = 1 + 0.16 * Math.sin(timeSec * 8);
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 18 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.5)';
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _drawStuntGroundOverlay(ctx, stunt, timeSec) {
@@ -1161,7 +1236,7 @@ export class Renderer {
    * 1P mode: Rotating GPS radar with P1 fixed center pointing UP + orbiting N compass!
    * 2P mode: Shared dynamic minimap auto-framing BOTH P1 (gold) & P2 (cyan)!
    */
-  renderMinimap(world, track, cars, players, mapSizeMode = 'normal', timeSec = 0) {
+  renderMinimap(world, track, cars, players, mapSizeMode = 'normal', timeSec = 0, streetRace = null) {
     const ctx = this.miniCtx;
     const cw = this.minimapCanvas.width;
     const ch = this.minimapCanvas.height;
@@ -1240,6 +1315,28 @@ export class Renderer {
       ctx.stroke();
     }
 
+    // Active Freemode Street Race route & finish beacon on minimap!
+    if (streetRace && streetRace.active && streetRace.routePts.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(streetRace.routePts[0].x, streetRace.routePts[0].y);
+      for (let i = 1; i < streetRace.routePts.length; i++) {
+        ctx.lineTo(streetRace.routePts[i].x, streetRace.routePts[i].y);
+      }
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = roadLw * 2.0;
+      ctx.stroke();
+      if (streetRace.finish) {
+        const f = streetRace.finish;
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(4, span * 0.005);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, Math.max(22, span * 0.024), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     const fontSize = Math.round(span * (isFull ? 0.032 : 0.044));
     ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
     ctx.textAlign = 'center';
@@ -1271,10 +1368,36 @@ export class Renderer {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = dotR * 0.35;
         ctx.stroke();
-      } else {
-        ctx.fillStyle = c.role === 'traffic' ? 'rgba(203,213,225,0.65)' : c.color.body;
+      } else if (c.role === 'remote') {
+        // Remote iPhone 2P friend -> bright cyan arrow with white rim!
+        const arrow = Math.max(22, span * 0.025);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.angle);
+        ctx.fillStyle = '#22d3ee';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = arrow * 0.2;
         ctx.beginPath();
-        ctx.arc(c.x, c.y, c.role === 'traffic' ? dotR * 0.85 : dotR * 1.45, 0, Math.PI * 2);
+        ctx.moveTo(arrow * 1.25, 0);
+        ctx.lineTo(-arrow * 0.85, -arrow * 0.78);
+        ctx.lineTo(-arrow * 0.38, 0);
+        ctx.lineTo(-arrow * 0.85, arrow * 0.78);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fill();
+        ctx.restore();
+      } else if (c.streetRacing) {
+        ctx.fillStyle = '#fb923c';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = dotR * 0.35;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, dotR * 1.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = c.role === 'traffic' ? (c.isSportRacer ? '#fbbf24' : 'rgba(203,213,225,0.65)') : c.color.body;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.role === 'traffic' ? (c.isSportRacer ? dotR * 1.15 : dotR * 0.85) : dotR * 1.45, 0, Math.PI * 2);
         ctx.fill();
       }
     }

@@ -270,7 +270,7 @@ export class Car {
       this.vy *= Math.max(0, 1 - 1.5 * dt);
     } else {
       const { throttle, steer, drift } = this.input;
-      const isTraffic = this.role === 'traffic';
+      const isTraffic = this.role === 'traffic' && !this.streetRacing;
       const isPolice = this.role === 'police';
       const maxSpd = isTraffic
         ? this.trafficTargetSpeed
@@ -280,7 +280,7 @@ export class Car {
           : 12.5
         : this.turboTimer > 0
         ? CONFIG.TURBO_MAX_SPEED
-        : CONFIG.MAX_SPEED * (this.role === 'ai' ? this.aiSpeedFactor : 1.0);
+        : CONFIG.MAX_SPEED * (this.role === 'ai' || this.streetRacing ? this.aiSpeedFactor : 1.0);
 
       const cos0 = Math.cos(this.angle);
       const sin0 = Math.sin(this.angle);

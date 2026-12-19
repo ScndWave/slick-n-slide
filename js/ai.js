@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { Car } from './car.js';
+import { assignSportRacerMeta } from './streetrace.js';
 
 function angleDiff(a, b) {
   let d = b - a;
@@ -150,7 +151,10 @@ export function maintainFreemodeTraffic(world, playerCar, allCars, targetCount =
     const p0 = pts[0];
     const p1 = pts[Math.min(1, pts.length - 1)];
     const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
-    const color = CONFIG.TRAFFIC_COLORS[Math.floor(Math.random() * CONFIG.TRAFFIC_COLORS.length)];
+    const isSport = Math.random() < 0.38;
+    const color = isSport
+      ? CONFIG.CAR_COLORS[Math.floor(Math.random() * CONFIG.CAR_COLORS.length)]
+      : CONFIG.TRAFFIC_COLORS[Math.floor(Math.random() * CONFIG.TRAFFIC_COLORS.length)];
 
     const car = new Car({
       id: `traffic_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
@@ -161,6 +165,7 @@ export function maintainFreemodeTraffic(world, playerCar, allCars, targetCount =
       y: p0[1],
       angle: ang,
     });
+    if (isSport) assignSportRacerMeta(car);
     car.trafficEdge = edgeIdx;
     car.trafficForward = forward;
     car.trafficPtIdx = 1;
@@ -170,7 +175,7 @@ export function maintainFreemodeTraffic(world, playerCar, allCars, targetCount =
 }
 
 export function updateTrafficAI(car, dt, world, allCars) {
-  if (car.spinoutTimer > 0) return;
+  if (car.spinoutTimer > 0 || car.streetRacing) return;
 
   const edges = world.roadEdges;
   const edge = edges[car.trafficEdge];

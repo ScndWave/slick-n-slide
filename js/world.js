@@ -965,7 +965,7 @@ export class DynamicCityWorld {
     const cx1 = Math.floor(viewMaxX / cs);
     const cy1 = Math.floor(viewMaxY / cs);
     // Hard safety cap so an anomalous zoom/NaN can NEVER loop infinitely!
-    if (cx1 - cx0 > 18 || cy1 - cy0 > 18) return;
+    if (cx1 - cx0 > 26 || cy1 - cy0 > 26) return;
 
     for (let cx = cx0; cx <= cx1; cx++) {
       for (let cy = cy0; cy <= cy1; cy++) {
@@ -982,11 +982,11 @@ export class DynamicCityWorld {
     let canvas = this.chunks.get(key);
     if (canvas) return canvas;
 
-    // Budget max 3 newly built chunks per frame so 2P split-screen NEVER freezes!
-    if (this.chunksBuiltThisFrame >= 3) return null;
+    // Budget max 5 newly built chunks per frame (handles wide zoom-out & 2P smoothly!)
+    if (this.chunksBuiltThisFrame >= 5) return null;
     this.chunksBuiltThisFrame++;
 
-    if (this.chunks.size > 120) {
+    if (this.chunks.size > 160) {
       const oldestKey = this.chunks.keys().next().value;
       this.chunks.delete(oldestKey);
     }

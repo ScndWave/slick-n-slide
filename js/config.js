@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.6.0',
+  VERSION: 'v1.7.0',
   LAST_CHANGE:
-    '17 tunnistettavaa Joensuun 3D-maamerkkiä: Tori & Kauppahalli, Mehtimäen Jäähalli, Joensuu Areena, Tiedepuisto, UEF Carelia, Bolt Stadion, Taidemuseo Onni, Ilosaari/Kerubi, Rautatieasema + VR-juna, Ylisoutajan silta, Botania & ABC Marjala',
+    'Langaton 2P iPhone-kaksinpeli (WebRTC P2P + 4-numeron huonekoodi / Offline LAN), isommat Mini Cooperit, laaja zoom-säätö (🔍−/🔍+) ja spontaanit katukisat vapaassa ajossa!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
@@ -9,16 +9,17 @@ export const CONFIG = {
   SECTOR_SIZE: 1800,
   BUILDING_SHRINK: 0.64,
 
-  // Balanced wide arcade roads (~22-27m wide) + classic bulldog Mini Cooper proportions!
+  // Balanced wide arcade roads (~22-27m wide) + chunky, high-visibility Mini Cooper proportions!
   ROAD_WIDTH_SCALE: 2.08,
   MIN_ROAD_WIDTH: 10.8,
-  CAR_LENGTH: 3.85,
-  CAR_WIDTH: 2.15,
-  CAR_RADIUS: 1.4,
+  CAR_LENGTH: 4.85,
+  CAR_WIDTH: 2.7,
+  CAR_RADIUS: 1.75,
 
-  // Camera zoom presets (pixels per meter)
-  ZOOM_LEVELS: [5.4, 7.6, 10.0],
-  DEFAULT_ZOOM_INDEX: 1,
+  // 5-step wide-to-close camera zoom presets (pixels per meter)
+  ZOOM_LEVELS: [2.5, 3.6, 5.0, 6.8, 9.2],
+  ZOOM_LABELS: ['Kauko', 'Laaja', 'Normaali', 'Lähi', 'Lähikuva'],
+  DEFAULT_ZOOM_INDEX: 2,
 
   // Snappy original arcade driving speed + realistic calibrated speedometer readout!
   MAX_SPEED: 46.0,          // m/s (full arcade feel, displayed as ~108 km/h)

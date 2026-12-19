@@ -10,6 +10,8 @@ import { WeaponSystem } from './weapons.js';
 import { updateRaceAI, maintainFreemodeTraffic, updateTrafficAI } from './ai.js';
 import { PoliceSystem } from './police.js';
 import { StuntManager, STUNT_COURSES } from './stunt.js';
+import { StreetRaceManager } from './streetrace.js';
+import { NetworkManager } from './net.js';
 import { Renderer } from './renderer.js';
 
 function formatTime(sec) {
@@ -31,11 +33,15 @@ class GameApp {
     this.weapons = new WeaponSystem();
     this.police = new PoliceSystem();
     this.stunt = new StuntManager();
+    this.streetRace = new StreetRaceManager();
+    this.net = new NetworkManager();
     this.world = new DynamicCityWorld();
     this.renderer = new Renderer(this.canvas, this.minimapCanvas);
 
     this.state = 'loading';
-    this.playerCount = 1; // 1 | 2
+    this.playerCount = 1; // 1 | 2 (same device)
+    this.wirelessMode = false; // 2P iPhone WebRTC P2P
+    this.remoteCar = null;
     this.mode = 'free';   // 'free' | 'race' | 'stunt'
     this.selectedSpawnIdx = 0;
     this.selectedTrackIdx = 0;
@@ -104,6 +110,11 @@ class GameApp {
       wantedStatus: document.getElementById('wantedStatus'),
       bustedWrap: document.getElementById('bustedWrap'),
       bustedFill: document.getElementById('bustedFill'),
+      streetRaceBar: document.getElementById('streetRaceBar'),
+      streetRaceRival: document.getElementById('streetRaceRival'),
+      streetRaceDist: document.getElementById('streetRaceDist'),
+      streetRaceLead: document.getElementById('streetRaceLead'),
+      netStatusBadge: document.getElementById('netStatusBadge'),
       streamBadge: document.getElementById('streamBadge'),
       hudOilCount: document.getElementById('hudOilCount'),
       hudMissileCount: document.getElementById('hudMissileCount'),
@@ -133,7 +144,24 @@ class GameApp {
       loadingText: document.getElementById('loadingText'),
       menuContent: document.getElementById('menuContent'),
       btn1P: document.getElementById('btn1P'),
+      btn2PWireless: document.getElementById('btn2PWireless'),
       btn2P: document.getElementById('btn2P'),
+      wirelessLobby: document.getElementById('wirelessLobby'),
+      wlStatus: document.getElementById('wlStatus'),
+      btnNetHost: document.getElementById('btnNetHost'),
+      wlRoomCodeWrap: document.getElementById('wlRoomCodeWrap'),
+      wlRoomCode: document.getElementById('wlRoomCode'),
+      wlJoinInput: document.getElementById('wlJoinInput'),
+      btnNetJoin: document.getElementById('btnNetJoin'),
+      btnToggleOfflineLan: document.getElementById('btnToggleOfflineLan'),
+      btnNetDisconnect: document.getElementById('btnNetDisconnect'),
+      wlOfflineBox: document.getElementById('wlOfflineBox'),
+      btnOffHost: document.getElementById('btnOffHost'),
+      btnOffGuest: document.getElementById('btnOffGuest'),
+      btnOffComplete: document.getElementById('btnOffComplete'),
+      wlOffOut: document.getElementById('wlOffOut'),
+      wlOffIn: document.getElementById('wlOffIn'),
+      btnStartGame: document.getElementById('btnStartGame'),
       twoPlayerHint: document.getElementById('twoPlayerHint'),
       modeRaceBtn: document.getElementById('modeRaceBtn'),
       modeFreeBtn: document.getElementById('modeFreeBtn'),
@@ -160,19 +188,127 @@ class GameApp {
     if (this.ui.menuVersionText) this.ui.menuVersionText.textContent = CONFIG.VERSION;
     if (this.ui.menuLastChange) this.ui.menuLastChange.textContent = CONFIG.LAST_CHANGE;
 
-    // 1P / 2P Split-Screen selector
-    const setPlayers = (count) => {
-      this.playerCount = count;
-      this.input.setTwoPlayer(count === 2);
-      this.ui.btn1P.classList.toggle('active', count === 1);
-      this.ui.btn2P.classList.toggle('active', count === 2);
-      this.ui.twoPlayerHint.classList.toggle('hidden', count !== 2);
-      if (count === 2 && this.mode === 'free') {
+    // 1P / 2P Wireless iPhone / 2P Same-Device selector
+    const setPlayerMode = (mode) => {
+      this.wirelessMode = mode === 'wireless';
+      this.playerCount = mode === 2 ? 2 : 1;
+      this.input.setTwoPlayer(this.playerCount === 2);
+      this.ui.btn1P.classList.toggle('active', mode === 1);
+      this.ui.btn2PWireless.classList.toggle('active', mode === 'wireless');
+      this.ui.btn2P.classList.toggle('active', mode === 2);
+      this.ui.wirelessLobby.classList.toggle('hidden', mode !== 'wireless');
+      this.ui.twoPlayerHint.classList.toggle('hidden', mode !== 2);
+      if (mode === 2 && this.mode === 'free') {
         this._setMode('race');
       }
+      this._syncStartButton();
     };
-    this.ui.btn1P.addEventListener('click', () => setPlayers(1));
-    this.ui.btn2P.addEventListener('click', () => setPlayers(2));
+    this.ui.btn1P.addEventListener('click', () => setPlayerMode(1));
+    this.ui.btn2PWireless.addEventListener('click', () => setPlayerMode('wireless'));
+    this.ui.btn2P.addEventListener('click', () => setPlayerMode(2));
+
+    // Wireless 2-iPhone WebRTC P2P Lobby Controls
+    this.net.onStatus = (text, isConnected, isErr) => {
+      if (this.ui.wlStatus) {
+        this.ui.wlStatus.textContent = text;
+        this.ui.wlStatus.classList.toggle('ok', !!isConnected);
+        this.ui.wlStatus.classList.toggle('err', !!isErr);
+      }
+      this.ui.btnNetDisconnect?.classList.toggle('hidden', !isConnected && !this.net.role);
+      if (isConnected) {
+        this.net.send({ type: 'color', colorIdx: this.selectedColorIdx });
+      }
+      this._syncStartButton();
+    };
+
+    this.net.onMessage = (msg) => {
+      if (msg.type === 'start') {
+        this.sound.unlock();
+        this.mode = msg.mode || 'race';
+        this.selectedTrackIdx = msg.trackIdx ?? 0;
+        this.selectedSpawnIdx = msg.spawnIdx ?? 0;
+        this.selectedStuntIdx = msg.stuntIdx ?? 0;
+        this.totalLaps = msg.laps ?? 3;
+        this.difficulty = msg.difficulty || 'normal';
+        this.numRivals = msg.numRivals ?? 0;
+        this.police.enabled = !!msg.policeEnabled;
+        this.net.remoteColorIdx = msg.hostColorIdx ?? 0;
+        this._setMode(this.mode);
+        this.startSession(true);
+      } else if (msg.type === 'oil' && this.remoteCar) {
+        this.remoteCar.oilCount = Math.max(1, this.remoteCar.oilCount);
+        this.remoteCar.oilCooldown = 0;
+        this.weapons.dropOil(this.remoteCar, this.sound);
+      } else if (msg.type === 'missile' && this.remoteCar) {
+        this.remoteCar.missileCount = Math.max(1, this.remoteCar.missileCount);
+        this.remoteCar.missileCooldown = 0;
+        this.weapons.fireMissile(this.remoteCar, this.sound);
+      } else if (msg.type === 'disconnected') {
+        this.showToast('📡 Yhteys kaverin puhelimeen katkesi!', 0.2);
+        this.ui.netStatusBadge?.classList.add('hidden');
+      }
+    };
+
+    this.ui.btnNetHost?.addEventListener('click', async () => {
+      try {
+        const code = await this.net.hostRoom();
+        this.ui.wlRoomCode.textContent = code;
+        this.ui.wlRoomCodeWrap.classList.remove('hidden');
+      } catch {}
+    });
+
+    this.ui.btnNetJoin?.addEventListener('click', async () => {
+      try {
+        await this.net.joinRoom(this.ui.wlJoinInput.value);
+      } catch {}
+    });
+
+    this.ui.btnToggleOfflineLan?.addEventListener('click', () => {
+      this.ui.wlOfflineBox.classList.toggle('hidden');
+    });
+
+    this.ui.btnNetDisconnect?.addEventListener('click', () => {
+      this.net.disconnect();
+      this.ui.wlRoomCodeWrap.classList.add('hidden');
+      this._syncStartButton();
+    });
+
+    this.ui.btnOffHost?.addEventListener('click', async () => {
+      try {
+        const code = await this.net.createOfflineOffer();
+        this.ui.wlOffOut.value = code;
+        this.ui.wlOffOut.select();
+        navigator.clipboard?.writeText(code).catch(() => {});
+      } catch (e) {
+        this.net.onStatus?.(`Virhe: ${e.message}`, false, true);
+      }
+    });
+
+    this.ui.btnOffGuest?.addEventListener('click', async () => {
+      try {
+        const code = await this.net.acceptOfflineOffer(this.ui.wlOffIn.value);
+        this.ui.wlOffOut.value = code;
+        this.ui.wlOffOut.select();
+        navigator.clipboard?.writeText(code).catch(() => {});
+      } catch (e) {
+        this.net.onStatus?.(`Virheellinen kutsukoodi!`, false, true);
+      }
+    });
+
+    this.ui.btnOffComplete?.addEventListener('click', async () => {
+      try {
+        await this.net.completeOfflineAnswer(this.ui.wlOffIn.value);
+      } catch (e) {
+        this.net.onStatus?.(`Virheellinen vastauskoodi!`, false, true);
+      }
+    });
+
+    this.ui.wlOffOut?.addEventListener('click', () => {
+      if (!this.ui.wlOffOut.value) return;
+      this.ui.wlOffOut.select();
+      navigator.clipboard?.writeText(this.ui.wlOffOut.value).catch(() => {});
+      this.showToast('📋 Koodi kopioitu — lähetä AirDropilla / Viestillä!');
+    });
 
     this.ui.modeFreeBtn.addEventListener('click', () => this._setMode('free'));
     this.ui.modeRaceBtn.addEventListener('click', () => this._setMode('race'));
@@ -262,6 +398,9 @@ class GameApp {
         this.ui.colorPicker.querySelectorAll('.color-dot').forEach((d, i) => {
           d.classList.toggle('active', i === idx);
         });
+        if (this.net.isActive) {
+          this.net.send({ type: 'color', colorIdx: idx });
+        }
       });
       this.ui.colorPicker.appendChild(dot);
     });
@@ -298,7 +437,63 @@ class GameApp {
     });
 
     this.ui.btnCamMode.addEventListener('click', () => this._toggleCameraMode());
-    document.getElementById('btnZoom').addEventListener('click', () => this.renderer.cycleZoom());
+    document.getElementById('btnZoomOut').addEventListener('click', () => {
+      const z = this.renderer.zoomOut();
+      this.showToast(`🔍 Näkymä: ${z.label}`);
+    });
+    document.getElementById('btnZoomIn').addEventListener('click', () => {
+      const z = this.renderer.zoomIn();
+      this.showToast(`🔍 Näkymä: ${z.label}`);
+    });
+
+    // Desktop mouse-wheel zoom + iPhone 2-finger pinch-to-zoom on canvas!
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.state !== 'playing' && this.state !== 'countdown') return;
+        e.preventDefault();
+        const z = e.deltaY > 0 ? this.renderer.zoomOut() : this.renderer.zoomIn();
+        this.showToast(`🔍 Näkymä: ${z.label}`);
+      },
+      { passive: false }
+    );
+    let pinchStartDist = 0;
+    this.canvas.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length === 2) {
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      },
+      { passive: true }
+    );
+    this.canvas.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.touches.length === 2 && pinchStartDist > 0 && (this.state === 'playing' || this.state === 'countdown')) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (Math.abs(dist - pinchStartDist) > 48) {
+            const z = dist < pinchStartDist ? this.renderer.zoomOut() : this.renderer.zoomIn();
+            this.showToast(`🔍 Näkymä: ${z.label}`);
+            pinchStartDist = dist;
+          }
+        }
+      },
+      { passive: true }
+    );
+    this.canvas.addEventListener(
+      'touchend',
+      (e) => {
+        if (e.touches.length < 2) pinchStartDist = 0;
+      },
+      { passive: true }
+    );
     document.getElementById('btnTouchToggle').addEventListener('click', () => {
       this.input.touchVisible = !this.input.touchVisible;
       this._syncTouchVisibility();
@@ -416,20 +611,37 @@ class GameApp {
     this.toastTimer = 2.4;
   }
 
+  _syncStartButton() {
+    if (!this.ui.btnStartGame) return;
+    const labelSpan = this.ui.btnStartGame.querySelector('span');
+    if (!labelSpan) return;
+    if (this.net.isGuest) {
+      labelSpan.textContent = '⏳ ODOTETAAN ISÄNNÄN KÄYNNISTYSTÄ...';
+    } else if (this.net.isHost) {
+      labelSpan.textContent = '📱 KÄYNNISTÄ 2P IPHONE-AJO';
+    } else {
+      labelSpan.textContent = 'KÄYNNISTÄ AJO';
+    }
+  }
+
   openMenu() {
     this.state = 'menu';
     this.sound.silenceContinuous();
     this.police.reset();
     this.stunt.reset();
+    this.streetRace.reset();
     this._setMapSize(0);
     this.ui.hud.classList.add('hidden');
     this.ui.hud.classList.remove('is-2p');
     this.ui.hud2PWrap.classList.add('hidden');
     this.ui.hudStuntStats.classList.add('hidden');
+    this.ui.streetRaceBar?.classList.add('hidden');
+    this.ui.netStatusBadge?.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
     this.ui.countdown.classList.add('hidden');
     this.ui.menuOverlay.classList.remove('hidden');
+    this._syncStartButton();
     this._syncTouchVisibility();
   }
 
@@ -446,8 +658,26 @@ class GameApp {
     }
   }
 
-  async startSession() {
+  async startSession(fromNet = false) {
     if (this.startingSession) return;
+    if (this.net.isGuest && !fromNet) {
+      this.showToast('⏳ Isäntä (P1) käynnistää ajon molemmille puhelimille!');
+      return;
+    }
+    if (this.net.isHost && !fromNet) {
+      this.net.send({
+        type: 'start',
+        mode: this.mode,
+        trackIdx: this.selectedTrackIdx,
+        spawnIdx: this.selectedSpawnIdx,
+        stuntIdx: this.selectedStuntIdx,
+        laps: this.totalLaps,
+        difficulty: this.difficulty,
+        numRivals: this.numRivals,
+        policeEnabled: this.police.enabled,
+        hostColorIdx: this.selectedColorIdx,
+      });
+    }
     this.startingSession = true;
     try {
       await this._startSessionInner();
@@ -477,20 +707,27 @@ class GameApp {
     this.weapons.clear();
     this.police.reset();
     this.stunt.reset();
+    this.streetRace.reset();
     this.cars = [];
     this.players = [];
+    this.remoteCar = null;
     this.raceTime = 0;
     this.finishGraceTimer = -1;
 
-    const is2P = this.playerCount === 2;
+    const isNet2P = this.net.isActive;
+    const is2P = !isNet2P && this.playerCount === 2;
     this.input.setTwoPlayer(is2P);
     this.ui.hud.classList.remove('hidden');
     this.ui.hud.classList.toggle('is-2p', is2P);
     this.ui.hud2PWrap.classList.toggle('hidden', !is2P);
+    this.ui.streetRaceBar?.classList.add('hidden');
+    this.ui.netStatusBadge?.classList.toggle('hidden', !isNet2P);
 
     const p1Color = CONFIG.CAR_COLORS[this.selectedColorIdx];
     const otherColors = CONFIG.CAR_COLORS.filter((_, idx) => idx !== this.selectedColorIdx);
-    const p2Color = otherColors[0];
+    const p2Color = isNet2P
+      ? CONFIG.CAR_COLORS[this.net.remoteColorIdx % CONFIG.CAR_COLORS.length] || otherColors[0]
+      : otherColors[0];
 
     if (this.mode === 'stunt') {
       // TEMPPURATA: Pilkon K-Citymarket Cone Slalom / Gymkhana!
@@ -505,14 +742,17 @@ class GameApp {
       const course = STUNT_COURSES[this.selectedStuntIdx] || STUNT_COURSES[0];
       this.stunt.startCourse(course.id);
       const sp = this.stunt.startSpawn;
+      const sideX = -Math.sin(sp.angle) * 5.2;
+      const sideY = Math.cos(sp.angle) * 5.2;
+      const localAtSecond = isNet2P && this.net.isGuest;
 
       const p1 = new Car({
         id: 'player',
-        name: is2P ? 'Pelaaja 1' : 'Sinä',
+        name: isNet2P ? (this.net.isHost ? 'Sinä (P1)' : 'Sinä (P2)') : is2P ? 'Pelaaja 1' : 'Sinä',
         role: 'player',
         color: p1Color,
-        x: sp.x,
-        y: sp.y,
+        x: localAtSecond ? sp.x + sideX : sp.x,
+        y: localAtSecond ? sp.y + sideY : sp.y,
         angle: sp.angle,
       });
       p1.oilCount = 0;
@@ -521,14 +761,26 @@ class GameApp {
       this.cars.push(p1);
       this.playerCar = p1;
 
-      if (is2P) {
+      if (isNet2P) {
+        const rem = new Car({
+          id: 'remote_player',
+          name: this.net.isHost ? 'P2 (iPhone)' : 'P1 (iPhone)',
+          role: 'remote',
+          color: p2Color,
+          x: localAtSecond ? sp.x : sp.x + sideX,
+          y: localAtSecond ? sp.y : sp.y + sideY,
+          angle: sp.angle,
+        });
+        this.remoteCar = rem;
+        this.cars.push(rem);
+      } else if (is2P) {
         const p2 = new Car({
           id: 'player2',
           name: 'Pelaaja 2',
           role: 'player',
           color: p2Color,
-          x: sp.x - Math.sin(sp.angle) * 4.6,
-          y: sp.y + Math.cos(sp.angle) * 4.6,
+          x: sp.x + sideX,
+          y: sp.y + sideY,
           angle: sp.angle,
         });
         p2.oilCount = 0;
@@ -541,7 +793,11 @@ class GameApp {
       this.countdownTimer = 2.6;
       this.lastCountdownBeep = 4;
       this.ui.countdown.classList.remove('hidden');
-      this.showToast(`🚧 Pilkon Citymarket: ${course.name} — Pujottele kartiot kaatamatta!`);
+      this.showToast(
+        isNet2P
+          ? `📱 2P TEMPPURATA: ${course.name} — Pilkon Citymarket!`
+          : `🚧 Pilkon Citymarket: ${course.name} — Pujottele kartiot kaatamatta!`
+      );
     } else if (this.mode === 'race') {
       const def = TRACK_DEFS[this.selectedTrackIdx];
       this.activeTrack = buildTrack(this.world, def);
@@ -559,22 +815,37 @@ class GameApp {
       this._setMapSize(0);
 
       const grid = this.activeTrack.startGrid;
-      const p1Slot = grid[0];
+      const mySlot = isNet2P && this.net.isGuest ? grid[1] : grid[0];
+      const friendSlot = isNet2P && this.net.isGuest ? grid[0] : grid[1];
+
       const p1 = new Car({
         id: 'player',
-        name: is2P ? 'Pelaaja 1' : 'Sinä',
+        name: isNet2P ? (this.net.isHost ? 'Sinä (P1)' : 'Sinä (P2)') : is2P ? 'Pelaaja 1' : 'Sinä',
         role: 'player',
         color: p1Color,
-        x: p1Slot.x,
-        y: p1Slot.y,
-        angle: p1Slot.angle,
+        x: mySlot.x,
+        y: mySlot.y,
+        angle: mySlot.angle,
       });
       this.players.push(p1);
       this.cars.push(p1);
       this.playerCar = p1;
 
       let gridCursor = 1;
-      if (is2P) {
+      if (isNet2P) {
+        const rem = new Car({
+          id: 'remote_player',
+          name: this.net.isHost ? 'P2 (iPhone)' : 'P1 (iPhone)',
+          role: 'remote',
+          color: p2Color,
+          x: friendSlot.x,
+          y: friendSlot.y,
+          angle: friendSlot.angle,
+        });
+        this.remoteCar = rem;
+        this.cars.push(rem);
+        gridCursor = 2;
+      } else if (is2P) {
         const p2Slot = grid[1];
         const p2 = new Car({
           id: 'player2',
@@ -590,7 +861,7 @@ class GameApp {
         gridCursor = 2;
       }
 
-      const aiColors = otherColors.slice(is2P ? 1 : 0);
+      const aiColors = otherColors.slice(is2P || isNet2P ? 1 : 0);
       const maxAI = Math.min(this.numRivals, grid.length - gridCursor);
       for (let i = 0; i < maxAI; i++) {
         const prof = CONFIG.RIVAL_PROFILES[i % CONFIG.RIVAL_PROFILES.length];
@@ -616,7 +887,9 @@ class GameApp {
       this.lastCountdownBeep = 4;
       this.ui.countdown.classList.remove('hidden');
       this.showToast(
-        is2P
+        isNet2P
+          ? `📱 2P IPHONE-KISA: ${def.name} — Lycka till!`
+          : is2P
           ? `👥 KAKSINPELI: ${def.name} • P1 (WASD) vs P2 (Nuolet)!`
           : `🏁 ${def.name} • Taso: ${CONFIG.DIFFICULTIES[this.difficulty]?.label || 'Normaali'}`
       );
@@ -640,13 +913,17 @@ class GameApp {
           ? { x: -7700, y: -6260, angle: -0.95 }
           : this.world.getNearestRoadSpawn(zone.x, zone.y);
 
+      const sideX = -Math.sin(spawn.angle) * 5.8;
+      const sideY = Math.cos(spawn.angle) * 5.8;
+      const localAtSecond = isNet2P && this.net.isGuest;
+
       const p1 = new Car({
         id: 'player',
-        name: is2P ? 'Pelaaja 1' : 'Sinä',
+        name: isNet2P ? (this.net.isHost ? 'Sinä (P1)' : 'Sinä (P2)') : is2P ? 'Pelaaja 1' : 'Sinä',
         role: 'player',
         color: p1Color,
-        x: spawn.x,
-        y: spawn.y,
+        x: localAtSecond ? spawn.x + sideX : spawn.x,
+        y: localAtSecond ? spawn.y + sideY : spawn.y,
         angle: spawn.angle,
       });
       p1.oilCount = CONFIG.MAX_OIL;
@@ -655,9 +932,21 @@ class GameApp {
       this.cars.push(p1);
       this.playerCar = p1;
 
-      if (is2P) {
-        const sideX = -Math.sin(spawn.angle) * 5.2;
-        const sideY = Math.cos(spawn.angle) * 5.2;
+      if (isNet2P) {
+        const rem = new Car({
+          id: 'remote_player',
+          name: this.net.isHost ? 'P2 (iPhone)' : 'P1 (iPhone)',
+          role: 'remote',
+          color: p2Color,
+          x: localAtSecond ? spawn.x : spawn.x + sideX,
+          y: localAtSecond ? spawn.y : spawn.y + sideY,
+          angle: spawn.angle,
+        });
+        rem.oilCount = CONFIG.MAX_OIL;
+        rem.missileCount = CONFIG.MAX_MISSILES;
+        this.remoteCar = rem;
+        this.cars.push(rem);
+      } else if (is2P) {
         const p2 = new Car({
           id: 'player2',
           name: 'Pelaaja 2',
@@ -687,11 +976,13 @@ class GameApp {
       this.state = 'playing';
       this.ui.countdown.classList.add('hidden');
       this.showToast(
-        is2P
+        isNet2P
+          ? `📱 2P VAPAA AJO: ${zone.name} — Kaverisi näkyy sinisenä nuolena kartalla!`
+          : is2P
           ? `👥 Vapaa ajo: ${zone.name} — P1 (WASD) & P2 (Nuolet)!`
           : this.police.enabled
-          ? `🚓 ${zone.name} — Noudata rajoituksia tai karkaa poliiseilta!`
-          : `🛞 Vapaa ajo: ${zone.name} — koko Joensuu avoimena!`
+          ? `🚓 ${zone.name} — Haasta 🏁-autot katukisaan tai karkaa poliiseilta!`
+          : `🛞 Vapaa ajo: ${zone.name} — koko Joensuu & spontaanit katukisat!`
       );
     }
 
@@ -708,7 +999,7 @@ class GameApp {
 
     for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i];
-      if (car.role === 'traffic' || car.role === 'police' || car.finished) continue;
+      if (car.role === 'traffic' || car.role === 'police' || car.role === 'remote' || car.finished) continue;
 
       const targetCp = cps[car.nextCheckpoint];
       const dist = Math.hypot(car.x - targetCp.x, car.y - targetCp.y);
@@ -723,12 +1014,15 @@ class GameApp {
             car.finishTime = this.raceTime;
             if (car.role === 'player') {
               this.sound.playLapFanfare(true);
-              if (this.players.length === 1) {
+              if (this.net.isActive && this.remoteCar && !this.remoteCar.finished) {
+                if (this.finishGraceTimer < 0) {
+                  this.finishGraceTimer = 7.0;
+                  this.showToast(`🏁 MAALISSA! Odotetaan kaverin maaliintuloa (7s)...`);
+                }
+              } else if (this.players.length === 1) {
                 this._finishRace();
                 return;
-              }
-              // In 2P mode: if both finished -> finish immediately; else give 7s sprint!
-              if (this.players.every((pl) => pl.finished)) {
+              } else if (this.players.every((pl) => pl.finished)) {
                 this._finishRace();
                 return;
               } else if (this.finishGraceTimer < 0) {
@@ -762,6 +1056,11 @@ class GameApp {
         Math.min(999, distToNext);
     }
 
+    if (this.net.isActive && this.playerCar?.finished && this.remoteCar?.finished) {
+      this._finishRace();
+      return;
+    }
+
     if (this.finishGraceTimer >= 0) {
       this.finishGraceTimer -= dt;
       if (this.finishGraceTimer <= 0) {
@@ -772,7 +1071,7 @@ class GameApp {
 
   _getStandings() {
     return this.cars
-      .filter((c) => c.role === 'player' || c.role === 'ai')
+      .filter((c) => c.role === 'player' || c.role === 'remote' || c.role === 'ai')
       .sort((a, b) => b.totalProgress - a.totalProgress);
   }
 
@@ -830,6 +1129,22 @@ class GameApp {
     if (!p) return;
 
     this.ui.streamBadge.classList.toggle('hidden', !this.world.isStreamingLive);
+    if (this.ui.netStatusBadge) {
+      this.ui.netStatusBadge.classList.toggle('hidden', !this.net.isActive);
+      if (this.net.isActive) {
+        const pingTxt = this.net.pingMs > 0 ? ` • ${this.net.pingMs}ms` : '';
+        this.ui.netStatusBadge.textContent = `📱 2P P2P${pingTxt}`;
+      }
+    }
+    if (this.ui.streetRaceBar) {
+      const srActive = this.mode === 'free' && this.streetRace.active;
+      this.ui.streetRaceBar.classList.toggle('hidden', !srActive);
+      if (srActive) {
+        this.ui.streetRaceRival.textContent = `KATUKISA vs ${this.streetRace.challenger?.name || 'Vastustaja'}`;
+        this.ui.streetRaceDist.textContent = `${Math.round(this.streetRace.playerDistToFinish)}m`;
+        this.ui.streetRaceLead.textContent = this.streetRace.isPlayerLeading ? 'JOHDAT!' : 'TAKANA!';
+      }
+    }
 
     if (this.players.length === 2) {
       const [p1, p2] = this.players;
@@ -1010,22 +1325,32 @@ class GameApp {
       const pl = this.players[i];
       pl.input = this.input.getDriveInput(i);
       if (this.input.consumePlayerAction(i, 'oil')) {
-        if (this.weapons.dropOil(pl, this.sound) && this.mode === 'free') {
-          this.police.reportOffense('ÖLJYLÄIKKÄ KADULLA', 50, this.sound, (m, s) => this.showToast(m, s, i), pl);
+        if (this.weapons.dropOil(pl, this.sound)) {
+          if (this.net.isActive && i === 0) this.net.send({ type: 'oil' });
+          if (this.mode === 'free') {
+            this.police.reportOffense('ÖLJYLÄIKKÄ KADULLA', 50, this.sound, (m, s) => this.showToast(m, s, i), pl);
+          }
         }
       }
       if (this.input.consumePlayerAction(i, 'missile')) {
-        if (this.weapons.fireMissile(pl, this.sound) && this.mode === 'free') {
-          this.police.reportOffense('OHJUKSEN LAUKAISU', 75, this.sound, (m, s) => this.showToast(m, s, i), pl, true);
+        if (this.weapons.fireMissile(pl, this.sound)) {
+          if (this.net.isActive && i === 0) this.net.send({ type: 'missile' });
+          if (this.mode === 'free') {
+            this.police.reportOffense('OHJUKSEN LAUKAISU', 75, this.sound, (m, s) => this.showToast(m, s, i), pl, true);
+          }
         }
       }
     }
 
-    // AI & Traffic
+    // AI & Traffic (Guest receives AI poses from Host over WebRTC P2P!)
+    const aiCars = [];
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
       if (c.role === 'ai') {
-        updateRaceAI(c, dt, this.activeTrack, this.cars, this.weapons, this.sound, this.difficulty, this.playerCar);
+        aiCars.push(c);
+        if (!this.net.isGuest) {
+          updateRaceAI(c, dt, this.activeTrack, this.cars, this.weapons, this.sound, this.difficulty, this.playerCar);
+        }
       } else if (c.role === 'traffic') {
         updateTrafficAI(c, dt, this.world, this.cars);
       }
@@ -1038,10 +1363,15 @@ class GameApp {
         maintainFreemodeTraffic(this.world, this.playerCar, this.cars, 18);
       }
       this.police.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s, 0));
+      if (!this.net.isActive && this.players.length === 1) {
+        this.streetRace.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s, 0));
+      }
     }
 
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
+      if (c.role === 'remote') continue;
+      if (c.role === 'ai' && this.net.isGuest) continue;
       const px = c.x, py = c.y;
       c.update(dt, this.world, this.particles, this.sound);
       if (!isFinite(c.x) || !isFinite(c.y) || !isFinite(c.vx) || !isFinite(c.vy)) {
@@ -1050,6 +1380,10 @@ class GameApp {
         c.vx = 0;
         c.vy = 0;
       }
+    }
+
+    if (this.net.isActive) {
+      this.net.tick(dt, this.playerCar, this.remoteCar, aiCars);
     }
 
     resolveWorldCollisions(
@@ -1063,7 +1397,7 @@ class GameApp {
         if (isSplit) this.renderer.addShake(impact * 0.4, 1);
       },
       (otherCar, impact) => {
-        if (this.mode === 'free' && impact > 11 && otherCar.role !== 'player') {
+        if (this.mode === 'free' && impact > 11 && otherCar.role !== 'player' && otherCar.role !== 'remote') {
           const isCop = otherCar.role === 'police';
           this.police.reportOffense(
             isCop ? 'POLIISIAUTON TÖRMÄYS' : 'LIIKENNEKOLARI',
@@ -1079,9 +1413,10 @@ class GameApp {
     );
 
     if (this.stunt.active) {
+      const stuntCars = this.remoteCar ? [...this.players, this.remoteCar] : this.players;
       this.stunt.update(
         dt,
-        this.players,
+        stuntCars,
         this.sound,
         (msg, shake) => this.showToast(msg, shake, 0),
         (summary) => this._finishStunt(summary)
@@ -1134,6 +1469,7 @@ class GameApp {
 
       if (this.world.loadedSectors.size > 0) {
         const renderPlayers = this.state === 'menu' ? [] : this.players;
+        const srObj = this.mode === 'free' && this.streetRace.active ? this.streetRace : null;
         this.renderer.renderWorld(
           this.world,
           this.state === 'menu' ? null : this.activeTrack,
@@ -1143,7 +1479,8 @@ class GameApp {
           renderPlayers,
           this.elapsedTime,
           this.mode === 'free' ? this.police.bustedProgress : 0,
-          this.stunt.active ? this.stunt : null
+          this.stunt.active ? this.stunt : null,
+          srObj
         );
         // Throttle radar minimap redraw to 15 FPS (every 4th frame) for silky 60 FPS in 2P & iPhone!
         if (this.state !== 'menu' && this.state !== 'loading' && this.frameCount % 4 === 0) {
@@ -1153,7 +1490,8 @@ class GameApp {
             this.cars,
             this.players,
             this.mapSizes[this.mapSizeIdx],
-            this.elapsedTime
+            this.elapsedTime,
+            srObj
           );
         }
       }
