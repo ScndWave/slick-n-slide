@@ -404,6 +404,11 @@ export class Renderer {
       ctx.fillRect(vp.x, vp.y, vp.w, vp.h * 0.22);
     }
 
+    // Dynamic Rain / Winter Snow Weather Overlay!
+    if (track && (track.weather === 'rain' || track.weather === 'snow')) {
+      this._drawWeatherOverlay(ctx, vp, track.weather, timeSec);
+    }
+
     // Directional checkpoint, stunt-gate, street-race finish, or GTA Taxi Gig arrow!
     const guideTarget =
       track && focusCar && !focusCar.finished
@@ -637,9 +642,9 @@ export class Renderer {
       ctx.stroke();
 
       const tiers = [
-        { z0: tr.h * 0.2, z1: tr.h * 0.62, w: rad * 1.15, col: pal[0] },
-        { z0: tr.h * 0.44, z1: tr.h * 0.84, w: rad * 0.86, col: pal[1] },
-        { z0: tr.h * 0.68, z1: tr.h * 1.05, w: rad * 0.56, col: pal[2] },
+        { z0: tr.h * 0.2, z1: tr.h * 0.62, w: rad * 1.15, col: tr.snowy ? '#1e4038' : pal[0] },
+        { z0: tr.h * 0.44, z1: tr.h * 0.84, w: rad * 0.86, col: tr.snowy ? '#cbd5e1' : pal[1] },
+        { z0: tr.h * 0.68, z1: tr.h * 1.05, w: rad * 0.56, col: tr.snowy ? '#f8fafc' : pal[2] },
       ];
       for (const ti of tiers) {
         const bP = this._worldToScreen(tr.x, tr.y, ti.z0, proj);
@@ -1684,10 +1689,52 @@ export class Renderer {
     }
   }
 
+  _drawWeatherOverlay(ctx, vp, weather, timeSec) {
+    ctx.save();
+    if (weather === 'rain') {
+      // Moody cool rain atmosphere + fast diagonal falling rain streaks!
+      ctx.fillStyle = 'rgba(15, 28, 48, 0.22)';
+      ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.46)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      const count = 88;
+      for (let i = 0; i < count; i++) {
+        const seedX = (i * 197.3) % 1000;
+        const seedY = (i * 353.7) % 1000;
+        const px = vp.x + (((seedX - timeSec * 140) % 1000 + 1000) % 1000) * (vp.w / 1000);
+        const py = vp.y + (((seedY + timeSec * 820) % 1000 + 1000) % 1000) * (vp.h / 1000);
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - 5, py + 22);
+      }
+      ctx.stroke();
+    } else if (weather === 'snow') {
+      // Crisp frosty Nordic winter tint + drifting snowflakes!
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+      ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+      const count = 85;
+      for (let i = 0; i < count; i++) {
+        const seedX = (i * 223.1) % 1000;
+        const seedY = (i * 419.9) % 1000;
+        const drift = Math.sin(timeSec * 1.8 + i) * 18;
+        const px = vp.x + (((seedX + drift) % 1000 + 1000) % 1000) * (vp.w / 1000);
+        const py = vp.y + (((seedY + timeSec * (110 + (i % 5) * 28)) % 1000 + 1000) % 1000) * (vp.h / 1000);
+        const r = 1.5 + (i % 3) * 0.9;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   _drawTrackOverlay(ctx, track, focusCar, timeSec) {
     const pts = track.points;
     if (!pts.length) return;
     const isGravel = track.surface === 'gravel';
+    const isSnow = track.surface === 'snow' || track.weather === 'snow';
+    const isRain = track.weather === 'rain';
 
     ctx.save();
     ctx.beginPath();
@@ -1696,16 +1743,35 @@ export class Renderer {
     ctx.closePath();
     ctx.lineJoin = 'round';
 
-    if (isGravel) {
-      // Authentic Finnish Gravel & Forest Rally road deck!
-      ctx.strokeStyle = '#53412f';
+    if (isSnow) {
+      // Winter snow-bank shoulders + frosted slippery ice/snow track deck!
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 24.5;
+      ctx.stroke();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 19.5;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(147, 197, 253, 0.42)';
+      ctx.lineWidth = 10.0;
+      ctx.stroke();
+    } else if (isGravel) {
+      // Authentic Finnish Gravel & Forest Rally road deck (darker muddy brown in rain!)
+      ctx.strokeStyle = isRain ? '#3d2e20' : '#53412f';
       ctx.lineWidth = 22.5;
       ctx.stroke();
-      ctx.strokeStyle = '#8a6f50';
+      ctx.strokeStyle = isRain ? '#624d38' : '#8a6f50';
       ctx.lineWidth = 19.0;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(218, 190, 148, 0.35)';
+      ctx.strokeStyle = isRain ? 'rgba(147, 197, 253, 0.24)' : 'rgba(218, 190, 148, 0.35)';
       ctx.lineWidth = 4.5;
+      ctx.stroke();
+    } else if (isRain) {
+      // Glossy dark wet rain-slicked asphalt!
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 20.5;
+      ctx.stroke();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 17.5;
       ctx.stroke();
     } else {
       ctx.strokeStyle = CONFIG.PALETTE.trackGlow;
@@ -1714,7 +1780,11 @@ export class Renderer {
     }
 
     const pulse = (timeSec * 2.5) % 1;
-    ctx.strokeStyle = isGravel ? 'rgba(250, 204, 21, 0.72)' : 'rgba(34, 211, 238, 0.58)';
+    ctx.strokeStyle = isSnow
+      ? 'rgba(2, 132, 199, 0.78)'
+      : isGravel
+      ? 'rgba(250, 204, 21, 0.72)'
+      : 'rgba(34, 211, 238, 0.58)';
     ctx.lineWidth = 0.85;
     for (let i = 4; i < pts.length; i += 10) {
       const pt = pts[i];

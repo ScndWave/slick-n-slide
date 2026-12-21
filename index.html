@@ -38,15 +38,23 @@
             <span id="hudCoins" class="mono">0 €</span>
           </div>
         </div>
+        <!-- Prominent Top Vehicle Health Bar (Freemode) -->
+        <div id="hudHpWrap" class="hud-hp-top hidden" title="Auton kunto — korjaa huollossa tai Maalaamossa!">
+          <div class="hp-top-head">
+            <span id="hudHpLabel">🔧 KUNTO</span>
+            <span id="hudHpPct" class="mono">100%</span>
+          </div>
+          <div class="hp-top-track"><div id="hudHpFill" class="hp-fill"></div></div>
+        </div>
         <div id="hudDriftBadge" class="drift-badge hidden">
           <span id="hudDriftText">SLADI!</span>
           <span id="hudDriftPoints">+0</span>
         </div>
       </div>
 
-      <!-- Top Center: Race Info or Freemode + GTA Wanted Stars -->
+      <!-- Top Center: Race / Stunt Info + Active Freemode Events (No cluttered static Freemode stats!) -->
       <div class="hud-top-center-wrap">
-        <div class="hud-panel hud-top-center">
+        <div id="hudTopCenterPanel" class="hud-panel hud-top-center">
           <div id="hudRaceStats" class="race-stats">
             <div class="stat-chip">
               <span class="label">SIJA</span>
@@ -59,20 +67,6 @@
             <div class="stat-chip">
               <span class="label">AIKA</span>
               <span id="hudTime" class="value mono">00:00.0</span>
-            </div>
-          </div>
-          <div id="hudFreeStats" class="race-stats hidden">
-            <div class="stat-chip">
-              <span class="label">TILA</span>
-              <span class="value accent">KOKO JOENSUU</span>
-            </div>
-            <div class="stat-chip">
-              <span class="label">PISTEET</span>
-              <span id="hudFreeScore" class="value mono">0</span>
-            </div>
-            <div class="stat-chip">
-              <span class="label">PARAS SLADI</span>
-              <span id="hudBestDrift" class="value mono">0</span>
             </div>
           </div>
           <div id="hudStuntStats" class="race-stats hidden">
@@ -91,7 +85,7 @@
           </div>
         </div>
 
-        <!-- GTA Wanted Stars & Busted Bar -->
+        <!-- Police Wanted Stars & Busted Bar -->
         <div id="wantedBar" class="wanted-bar hidden">
           <span class="wanted-siren">🚓</span>
           <span id="wantedStars" class="wanted-stars">★☆☆☆☆</span>
@@ -126,10 +120,9 @@
         <div id="toastBanner" class="toast-banner hidden"></div>
       </div>
 
-      <!-- Top Right: Resizable Dynamic Joensuu Minimap + Quick Controls -->
+      <!-- Top Right: Resizable Dynamic Joensuu Minimap + Quick Controls (3D toggle moved to Settings!) -->
       <div class="hud-top-right">
         <div class="hud-actions">
-          <button id="btnCamMode" class="icon-btn active-toggle" title="Kuvakulma: Takaviisto 3D / Ylhäältä (V)">🎥 3D</button>
           <button id="btnZoomOut" class="icon-btn" title="Loitonna näkymää (näe enemmän tiestöä)">🔍−</button>
           <button id="btnZoomIn" class="icon-btn" title="Lähennä näkymää">🔍+</button>
           <button id="btnTouchToggle" class="icon-btn" title="Kosketusohjaimet">📱</button>
@@ -148,15 +141,6 @@
 
       <!-- Critical Low-HP Pulsing Red Screen Edge Warning -->
       <div id="hudDamageVignette" class="hud-damage-vignette hidden"></div>
-
-      <!-- Bottom Prominent Vehicle Health Bar (Freemode) -->
-      <div id="hudHpWrap" class="hud-hp-bottom hidden" title="Auton kunto — korjaa ABC:llä tai Pay 'n' Sprayssä!">
-        <div class="hp-bottom-head">
-          <span id="hudHpLabel">🔧 KUNTO</span>
-          <span id="hudHpPct" class="mono">100%</span>
-        </div>
-        <div class="hp-bottom-track"><div id="hudHpFill" class="hp-fill"></div></div>
-      </div>
 
       <!-- Bottom Center: Weapons Bar (1P) -->
       <div id="hudWeapons1P" class="hud-weapons">
@@ -211,11 +195,18 @@
       </div>
     </div>
 
-    <!-- MOBILE / IPHONE TOUCH CONTROLS (Separate Steer Buttons + Auto-Gas + Ergonomic Drift!) -->
+    <!-- MOBILE / IPHONE TOUCH CONTROLS (Supports Separate Buttons OR Analog Slide Pad via Settings!) -->
     <div id="touchControls" class="touch-controls hidden">
       <div class="touch-left">
-        <button id="touchLeft" class="touch-btn steer-btn" aria-label="Vasen">◀</button>
-        <button id="touchRight" class="touch-btn steer-btn" aria-label="Oikea">▶</button>
+        <div id="touchSteerButtons" class="touch-steer-buttons">
+          <button id="touchLeft" class="touch-btn steer-btn" aria-label="Vasen">◀</button>
+          <button id="touchRight" class="touch-btn steer-btn" aria-label="Oikea">▶</button>
+        </div>
+        <div id="touchSlidePad" class="touch-slide-pad hidden" aria-label="Liu'utusohjaus">
+          <span class="slide-arrow">◀</span>
+          <div id="touchSlideThumb" class="slide-thumb"></div>
+          <span class="slide-arrow">▶</span>
+        </div>
       </div>
       <div class="touch-right">
         <div class="touch-top-row">
@@ -240,9 +231,9 @@
       <div class="menu-card">
         <div class="menu-top-stripe"></div>
         <div class="brand-header">
-          <div class="badge-retro">JOENSUU 3D • <span id="menuVersionBadge">v2.3.0</span></div>
+          <div class="badge-retro">JOENSUU 3D • <span id="menuVersionBadge">v2.4.0</span></div>
           <h1>SLICK <span>'N'</span> SLIDE</h1>
-          <p class="subtitle">Kaahaa &amp; sladittele Joensuun kaduilla — Torilta lentoasemalle!</p>
+          <p class="subtitle">Kaahaa &amp; sladittele Joensuun kaduilla, sorateillä ja jääradoilla!</p>
         </div>
 
         <div id="walletBar" class="wallet-bar">
@@ -253,13 +244,15 @@
               <div id="menuCoins" class="wallet-amount mono">0 €</div>
             </div>
           </div>
-          <button id="btnOpenGarage" class="garage-launch-btn" type="button">
-            <span>🔧 AUTOTALLI</span>
-            <span id="garageAffordDot" class="afford-dot hidden">!</span>
-          </button>
+          <div class="wallet-actions">
+            <button id="btnOpenGarage" class="garage-launch-btn" type="button">
+              <span>🔧 AUTOTALLI</span>
+              <span id="garageAffordDot" class="afford-dot hidden">!</span>
+            </button>
+            <button id="btnOpenProfile" class="menu-sub-btn" type="button" title="Profiili, Haasteet & Tiliote">👤 PROFIILI</button>
+            <button id="btnOpenSettings" class="menu-sub-btn" type="button" title="Asetukset">⚙️ ASETUKSET</button>
+          </div>
         </div>
-
-        <div id="missionsStrip" class="missions-strip"></div>
 
         <div id="loadingBanner" class="loading-banner">
           <div class="spinner"></div>
@@ -348,76 +341,31 @@
             <button id="modeRaceBtn" class="mode-card">
               <div class="mode-icon">🏁</div>
               <div class="mode-title">KILPA-AJO</div>
-              <div class="mode-desc">10 rataa (asvaltti &amp; sora) • Avaa rahalla!</div>
+              <div class="mode-desc">13 rataa: asvaltti, sora, sade &amp; talvi!</div>
             </button>
             <button id="modeStuntBtn" class="mode-card">
               <div class="mode-icon">🚧</div>
               <div class="mode-title">TEMPPURATA</div>
-              <div class="mode-desc">Pilkon Citymarketin parkki • Kartiopujottelu</div>
+              <div class="mode-desc">Pilkon Ostoskeskuksen parkki • Kartiopujottelu</div>
             </button>
           </div>
 
           <!-- Stunt Course Picker (Temppurata mode) -->
           <div id="stuntSection" class="section-block hidden">
-            <div class="section-title">PILKON K-CITYMARKETIN PARKKIPAIKKA — VALITSE TEMPPURATA</div>
+            <div class="section-title">PILKON OSTOSKESKUKSEN PARKKIALUE — VALITSE TEMPPURATA</div>
             <div id="stuntList" class="track-list"></div>
           </div>
 
           <!-- Spawn Neighborhood Picker (Freemode) -->
           <div id="spawnSection" class="section-block">
-            <div class="section-title">ALOITUSALUE (VOIT AJAA VAPAASTI KOKO JOENSUUN LÄPI!)</div>
+            <div class="section-title">ALOITUSALUE (KAUPUNKI, SORATIET &amp; LENTOASEMA)</div>
             <div id="spawnGrid" class="spawn-grid"></div>
           </div>
 
           <!-- Track Picker (Race mode) -->
           <div id="trackSection" class="section-block hidden">
-            <div class="section-title">VALITSE RATA JOENSUUSTA</div>
+            <div class="section-title">VALITSE RATA (AVAA UUSIA SORA-, SADE- &amp; TALVIRATOJA RAHALLA!)</div>
             <div id="trackList" class="track-list"></div>
-          </div>
-
-          <!-- Settings Row -->
-          <div class="settings-row">
-            <div class="setting-group">
-              <div class="section-title">KUVAKULMA</div>
-              <div class="pill-row">
-                <button class="pill-btn active" data-cam="chase3d">🎥 Takaviisto 3D</button>
-                <button class="pill-btn" data-cam="topdown">🗺️ Ylhäältä 2.5D</button>
-              </div>
-            </div>
-
-            <div class="setting-group">
-              <div class="section-title">AUTON VÄRI</div>
-              <div id="colorPicker" class="color-picker"></div>
-            </div>
-
-            <div id="policeOptionGroup" class="setting-group">
-              <div class="section-title">POLIISIT (GTA)</div>
-              <div class="pill-row">
-                <button class="pill-btn active" data-police="on">🚓 Päällä</button>
-                <button class="pill-btn" data-police="off">Pois</button>
-              </div>
-            </div>
-
-            <div id="difficultyGroup" class="setting-group hidden">
-              <div class="section-title">VASTUSTAJIEN TASO</div>
-              <div class="pill-row">
-                <button class="pill-btn" data-difficulty="easy">Helppo</button>
-                <button class="pill-btn active" data-difficulty="normal">Normaali</button>
-                <button class="pill-btn" data-difficulty="hard">Vaikea</button>
-              </div>
-            </div>
-
-            <div id="raceOptionsGroup" class="setting-group hidden">
-              <div class="section-title">VASTUSTAJAT &amp; KIERROKSET</div>
-              <div class="pill-row">
-                <button class="pill-btn" data-rivals="0">0 AI</button>
-                <button class="pill-btn active" data-rivals="3">3 AI</button>
-                <button class="pill-btn" data-rivals="5">5 AI</button>
-                <span class="pill-sep">•</span>
-                <button class="pill-btn active" data-laps="3">3 kierr.</button>
-                <button class="pill-btn" data-laps="5">5 kierr.</button>
-              </div>
-            </div>
           </div>
 
           <button id="btnStartGame" class="btn-primary">
@@ -452,6 +400,7 @@
         <div class="modal-buttons">
           <button id="btnResume" class="btn-primary">JATKA AJOA</button>
           <button id="btnPauseGarage" class="btn-garage">🔧 AUTOTALLI &amp; VIRITYKSET</button>
+          <button id="btnPauseSettings" class="btn-secondary">⚙️ ASETUKSET</button>
           <button id="btnRestart" class="btn-secondary">ALOITA ALUSTA</button>
           <button id="btnBackToMenu" class="btn-ghost">PÄÄVALIKKO</button>
         </div>
@@ -478,7 +427,7 @@
       <div class="modal-card garage-card">
         <div class="garage-header">
           <div>
-            <div class="badge-retro" id="garageTierBadge">MINI COOPER • TASO 1 (×1.0)</div>
+            <div class="badge-retro" id="garageTierBadge">RETRO HATCH • TASO 1 (×1.0)</div>
             <h2>🔧 AUTOTALLI</h2>
           </div>
           <div class="garage-wallet">
@@ -496,11 +445,127 @@
         <div id="garageGrid" class="garage-grid"></div>
         <div id="garageTuningPanel" class="garage-tuning-panel hidden"></div>
         <div class="garage-tip">
-          💡 Kerää kaduilta <b>kolikoita (+5 €)</b> &amp; <b>timantteja (+25 €)</b>, aja pitkiä sladeja ja voita kisoja!
+          💡 Perusauto on valkoinen — kaikki viritykset, maalit, raidat ja vanteet ostetaan pelirahalla!
           <button id="btnResetGarage" class="reset-save-btn" type="button">Nollaa tallennus</button>
         </div>
         <div class="modal-buttons">
           <button id="btnCloseGarage" class="btn-primary">TAKAISIN / AJAMAAN →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS OVERLAY (All Camera, Police, Audio, Touch & Race Options!) -->
+    <div id="settingsOverlay" class="overlay hidden">
+      <div class="modal-card settings-modal-card">
+        <div class="badge-retro">PELIN ASETUKSET</div>
+        <h2>⚙️ ASETUKSET</h2>
+        <div class="settings-list">
+          <div class="setting-item">
+            <div class="setting-label">🎥 Kuvakulma</div>
+            <div class="pill-row">
+              <button class="pill-btn active" data-cam="chase3d" type="button">Takaviisto 3D</button>
+              <button class="pill-btn" data-cam="topdown" type="button">Ylhäältä 2.5D</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">🚓 Poliisit (Vapaa ajo)</div>
+            <div class="pill-row">
+              <button class="pill-btn active" data-police="on" type="button">Päällä</button>
+              <button class="pill-btn" data-police="off" type="button">Pois</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">🔊 Pelin äänet</div>
+            <div class="pill-row">
+              <button class="pill-btn active" data-sound="on" type="button">Päällä</button>
+              <button class="pill-btn" data-sound="off" type="button">Mykistetty</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">📱 Kosketusohjaus (Mobiili)</div>
+            <div class="pill-row">
+              <button class="pill-btn active" data-steer="buttons" type="button">◀ ▶ Napit</button>
+              <button class="pill-btn" data-steer="slide" type="button">👆 Liu'utus</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">⛽ Kaasutila (Mobiili)</div>
+            <div class="pill-row">
+              <button class="pill-btn active" data-autogas="on" type="button">Auto-kaasu</button>
+              <button class="pill-btn" data-autogas="off" type="button">Manuaali</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">🤖 Vastustajien taso <small>(skaalautuu autosi mukaan)</small></div>
+            <div class="pill-row">
+              <button class="pill-btn" data-difficulty="easy" type="button">Helppo</button>
+              <button class="pill-btn active" data-difficulty="normal" type="button">Normaali</button>
+              <button class="pill-btn" data-difficulty="hard" type="button">Vaikea</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">🏁 Kisavastustajien määrä</div>
+            <div class="pill-row">
+              <button class="pill-btn" data-rivals="0" type="button">0 AI</button>
+              <button class="pill-btn active" data-rivals="3" type="button">3 AI</button>
+              <button class="pill-btn" data-rivals="5" type="button">5 AI</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">🔁 Kierrosten määrä (Kilpa-ajo)</div>
+            <div class="pill-row">
+              <button class="pill-btn active" data-laps="3" type="button">3 kierr.</button>
+              <button class="pill-btn" data-laps="5" type="button">5 kierr.</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">🔍 Oletuszoom</div>
+            <div class="pill-row">
+              <button class="pill-btn" data-zoom="0" type="button">Kauko</button>
+              <button class="pill-btn" data-zoom="1" type="button">Laaja</button>
+              <button class="pill-btn active" data-zoom="2" type="button">Normaali</button>
+              <button class="pill-btn" data-zoom="3" type="button">Lähi</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-buttons">
+          <button id="btnCloseSettings" class="btn-primary" type="button">TALLENNA &amp; SULJE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFILE, MISSIONS & BANK STATEMENT ("TILIOTE") OVERLAY -->
+    <div id="profileOverlay" class="overlay hidden">
+      <div class="modal-card profile-modal-card">
+        <div class="garage-header">
+          <div>
+            <div class="badge-retro" id="profileTierBadge">KUSKI • TASO 1</div>
+            <h2>👤 KUSKIPROFIILI</h2>
+          </div>
+          <div class="garage-wallet">
+            <span class="wallet-label">KASSA</span>
+            <strong id="profileCoins" class="mono">0 €</strong>
+          </div>
+        </div>
+
+        <div id="profileStatsGrid" class="profile-stats-grid"></div>
+
+        <div class="profile-section-title">🎯 AKTIIVISET TEHTÄVÄT</div>
+        <div id="missionsStrip" class="missions-strip"></div>
+
+        <div class="profile-section-title">📜 TILIOTE (VIIMEISIMMÄT TULOT &amp; MENOT)</div>
+        <div id="profileLedger" class="profile-ledger"></div>
+
+        <div class="modal-buttons">
+          <button id="btnCloseProfile" class="btn-primary" type="button">SULJE PROFIILI</button>
         </div>
       </div>
     </div>

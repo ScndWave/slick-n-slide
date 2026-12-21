@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v2.3.0',
+  VERSION: 'v2.4.0',
   LAST_CHANGE:
-    '🌲 Suuri Ralli & Fysiikkapäivitys: nykimätön jarru, tarkka kierroslaskenta & tulostaulukko, tasapäiset kisavastustajat + pisteet kartalla, 4 uutta sora-/metsärataa & radan avaukset rahalla, 60 viritystasoa (kaikki maksullista) & erilaiset liikenneautot!',
+    '❄️ Sadekeli & Talviradat (lumi/jää), liukkaammat hiekkatiet, uusi Asetukset- & Profiili/Tiliote-valikko, liu’utus- vs. nappiohjaus, valkoinen perusauto, yläreunan kuntomittari & brändisiivous!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
@@ -115,23 +115,24 @@ export const CONFIG = {
   SPAWN_ZONES: [
     { id: 'keskusta', name: 'Keskusta', subtitle: 'Tori, Kaupungintalo & Ilosaari', x: 0, y: 0 },
     { id: 'mehtimaki', name: '🏒 Mehtimäki', subtitle: 'Jäähalli, Areena & Tiedepuisto', x: -1020, y: 120 },
-    { id: 'pilkko', name: 'Pilkon Citymarket', subtitle: 'Parkkipaikka & kartiopujottelu', x: -2935, y: -3015 },
-    { id: 'marjala', name: 'Marjala', subtitle: 'Aurinkokatu, kanava & ABC', x: -5020, y: -3430 },
+    { id: 'pilkko', name: 'Pilkon Ostoskeskus', subtitle: 'Iso parkkialue & kartiopujottelu', x: -2935, y: -3015 },
+    { id: 'marjala', name: 'Marjala', subtitle: 'Aurinkokatu, kanava & Marjalan Asema', x: -5020, y: -3430 },
     { id: 'onttola', name: '🌲 Onttolan Metsätiet', subtitle: 'Maaseutu, soratiet & mäntymetsät', x: -5800, y: -4700 },
     { id: 'utra', name: '🌲 Utran Soratiet', subtitle: 'Itä-Joensuun harjut & metsäpolut', x: 3150, y: -1850 },
     { id: 'lentoasema', name: '✈️ Lentoasema', subtitle: 'Joensuu EFJO • Portti & koneet', x: -7700, y: -6260 },
     { id: 'niinivaara', name: 'Niinivaara', subtitle: 'Mäki, Sirkkala & Karsikko', x: 1610, y: 550 },
   ],
 
-  // Classic Mini Cooper color palettes (body + contrast floating roof + bonnet stripes!)
+  // Base car starts plain WHITE (#0); ALL other colors must be purchased in the Garage!
   CAR_COLORS: [
-    { id: 'red', name: 'Chili Red', body: '#dc2626', roof: '#f8fafc', stripe: '#f8fafc', dark: '#991b1b' },
-    { id: 'green', name: 'British Racing Green', body: '#15803d', roof: '#f8fafc', stripe: '#f8fafc', dark: '#14532d' },
-    { id: 'cyan', name: 'Island Blue', body: '#0284c7', roof: '#f8fafc', stripe: '#f8fafc', dark: '#075985' },
-    { id: 'yellow', name: 'Volcanic Yellow', body: '#eab308', roof: '#111827', stripe: '#111827', dark: '#a16207' },
-    { id: 'orange', name: 'Solaris Orange', body: '#ea580c', roof: '#111827', stripe: '#111827', dark: '#9a3412' },
-    { id: 'purple', name: 'Midnight Purple', body: '#7e22ce', roof: '#f8fafc', stripe: '#fde047', dark: '#581c87' },
-    { id: 'stealth', name: 'Mattamusta JCW', body: '#1e293b', roof: '#dc2626', stripe: '#ef4444', dark: '#090d14' },
+    { id: 'white', name: 'Perusvalkoinen', body: '#f1f5f9', roof: '#1e293b', stripe: '#dc2626', dark: '#94a3b8' },
+    { id: 'red', name: 'Rallinpunainen', body: '#dc2626', roof: '#f8fafc', stripe: '#f8fafc', dark: '#991b1b' },
+    { id: 'green', name: 'Kilpavihreä', body: '#15803d', roof: '#f8fafc', stripe: '#f8fafc', dark: '#14532d' },
+    { id: 'cyan', name: 'Saaristonsininen', body: '#0284c7', roof: '#f8fafc', stripe: '#f8fafc', dark: '#075985' },
+    { id: 'yellow', name: 'Auringonkeltainen', body: '#eab308', roof: '#111827', stripe: '#111827', dark: '#a16207' },
+    { id: 'orange', name: 'Tulioranssi', body: '#ea580c', roof: '#111827', stripe: '#111827', dark: '#9a3412' },
+    { id: 'purple', name: 'Yövioletti', body: '#7e22ce', roof: '#f8fafc', stripe: '#fde047', dark: '#581c87' },
+    { id: 'stealth', name: 'Mattamusta Sport', body: '#1e293b', roof: '#dc2626', stripe: '#ef4444', dark: '#090d14' },
     { id: 'gold', name: 'Kromikulta', body: '#f59e0b', roof: '#0f172a', stripe: '#fef08a', dark: '#b45309' },
     { id: 'neonpink', name: 'Neon-Pinkki', body: '#ec4899', roof: '#0f172a', stripe: '#22d3ee', dark: '#9d174d' },
   ],

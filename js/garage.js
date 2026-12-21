@@ -17,16 +17,16 @@ export const UPGRADE_DEFS = [
     costs: [250, 500, 900, 1450, 2200, 3200, 4600, 6400, 8800, 12000],
     partNames: [
       'Vakio 1.3L',
-      'K&N Sporttisuodatin',
-      'Cooper S -ilmanotto',
+      'Sporttisuodatin',
+      'Sport-ilmanotto',
       'Krominen sportti-imu',
       'Kireä nokka-akseli',
       'Remmiahdin (Supercharger)',
       'Takomännät + ECU Stage 2',
       'Tuplaturbo + Intercooler',
-      'WRC Rally-moottori',
-      'JCW V8 Blower',
-      'PRO Group-B Hirviö (MAX)',
+      'Ralli-moottori Pro',
+      'Pro V8 Blower',
+      'Group-B Hirviö (MAX)',
     ],
     statText: (lv) => `+${(lv * 3.2).toFixed(1)}% huiput • +${(lv * 3.5).toFixed(0)}% teho`,
   },
@@ -46,8 +46,8 @@ export const UPGRADE_DEFS = [
       '6-vaihteinen Close-Ratio',
       'Sekventiaalinen rallilaatikko',
       'Hiilikuitukytkin',
-      'WRC Suorakytkentä',
-      'F1 Paddle-Shift PRO (MAX)',
+      'Ralli-suorakytkentä',
+      'Kisavaihteisto PRO (MAX)',
     ],
     statText: (lv) => `+${(lv * 4.5).toFixed(0)}% kiihtyvyys`,
   },
@@ -66,7 +66,7 @@ export const UPGRADE_DEFS = [
       'Semi-Slick katukumit',
       'Leveät lokasuojalevikkeet',
       'Kevlar-runko Drift-kumit',
-      'WRC Pehmeä seos',
+      'Pehmeä ralliseos',
       'Formula Drift PRO',
       'Slick & Gravel Master (MAX)',
     ],
@@ -82,12 +82,12 @@ export const UPGRADE_DEFS = [
       'Vakio rumpujarrut',
       'Jäähdytetyt etulevyt',
       'Madallusjouset',
-      'Brembo Sport-satulat',
+      'Sport-jarrusatulat',
       'Hydraulinen käsijarru',
       'Säädettävä Coilover-alusta',
       'Poikkituet & puslat',
       'Rei\'itetyt kisalevyt',
-      'WRC Sorajousitus',
+      'Pro Sorajousitus',
       'Hiilikeraamiset jarrut',
       'Rally-Spec Alusta PRO (MAX)',
     ],
@@ -141,7 +141,7 @@ export const UPGRADE_DEFS = [
 export const STRIPE_DEFS = [
   { id: 'none', name: 'Vakio (Ei raitoja)', cost: 0, icon: '⬜' },
   { id: 'twin', name: 'Klassiset tuplaraidat', cost: 280, icon: '║' },
-  { id: 'center', name: 'Viper-keskiraita', cost: 520, icon: '┃' },
+  { id: 'center', name: 'Keskiraita Sport', cost: 520, icon: '┃' },
   { id: 'checkered', name: 'Ruutulippukatto', cost: 980, icon: '🏁' },
   { id: 'flames', name: 'Hot-Rod Liekit', cost: 1750, icon: '🔥' },
 ];
@@ -150,13 +150,13 @@ export const STRIPE_DEFS = [
 export const RIM_DEFS = [
   { id: 'stock', name: 'Vakio peltivanne', cost: 0, color: '#94a3b8', spokes: 4 },
   { id: 'black', name: 'Musta Sport 5-puola', cost: 350, color: '#334155', spokes: 5 },
-  { id: 'gold', name: 'Kultainen Ralli (OZ)', cost: 720, color: '#facc15', spokes: 6 },
+  { id: 'gold', name: 'Kultainen Ralli', cost: 720, color: '#facc15', spokes: 6 },
   { id: 'chrome', name: 'Kromi Deep-Dish', cost: 1350, color: '#f8fafc', spokes: 8 },
   { id: 'cyan', name: 'Neon-Turkoosi Drift', cost: 2200, color: '#22d3ee', spokes: 6 },
 ];
 
-// ALL paints cost coins except default starter paint #0 (Chili Red)!
-export const PAINT_UNLOCK_COSTS = [0, 320, 480, 680, 920, 1250, 1680, 2250, 2950];
+// ALL paints cost coins except default starter paint #0 (Perusvalkoinen)!
+export const PAINT_UNLOCK_COSTS = [0, 320, 440, 620, 840, 1120, 1480, 1920, 2450, 3100];
 
 export const DEFAULT_UNLOCKED_TRACKS = ['torikierros', 'marjala-sprint'];
 
@@ -181,6 +181,7 @@ export class GarageProgression {
       ownedPaints: [0],
     };
     this.unlockedTracks = [...DEFAULT_UNLOCKED_TRACKS];
+    this.ledger = []; // [{ ts, amount, label, balance }] -> "Tiliote" in Profile!
     this._load();
   }
 
@@ -236,6 +237,9 @@ export class GarageProgression {
       if (Array.isArray(data.unlockedTracks)) {
         this.unlockedTracks = Array.from(new Set([...DEFAULT_UNLOCKED_TRACKS, ...data.unlockedTracks]));
       }
+      if (Array.isArray(data.ledger)) {
+        this.ledger = data.ledger.slice(0, 45);
+      }
       if (isLegacy) this._save();
     } catch {
       // Ignore storage errors
@@ -253,11 +257,30 @@ export class GarageProgression {
           upgrades: this.upgrades,
           tuning: this.tuning,
           unlockedTracks: this.unlockedTracks,
+          ledger: this.ledger.slice(0, 45),
         })
       );
     } catch {
       // Ignore storage errors
     }
+  }
+
+  _logTx(amount, label) {
+    if (!amount || !label) return;
+    // Merge rapid road-coin pickups into one clean row so the Tiliote stays super readable!
+    if (label === 'Katukolikot' && this.ledger.length > 0 && this.ledger[0].label === 'Katukolikot' && Date.now() - this.ledger[0].ts < 45000) {
+      this.ledger[0].amount += amount;
+      this.ledger[0].balance = this.coins;
+      this.ledger[0].ts = Date.now();
+      return;
+    }
+    this.ledger.unshift({
+      ts: Date.now(),
+      amount,
+      label,
+      balance: this.coins,
+    });
+    if (this.ledger.length > 45) this.ledger.length = 45;
   }
 
   resetSave() {
@@ -273,6 +296,7 @@ export class GarageProgression {
       ownedPaints: [0],
     };
     this.unlockedTracks = [...DEFAULT_UNLOCKED_TRACKS];
+    this.ledger = [];
     this._save();
   }
 
@@ -280,14 +304,24 @@ export class GarageProgression {
     this.sessionCoins = 0;
   }
 
-  addCoins(amount) {
+  addCoins(amount, label = 'Katukolikot') {
     const add = Math.max(0, Math.round(amount));
     if (add <= 0) return 0;
     this.coins += add;
     this.totalEarned += add;
     this.sessionCoins += add;
+    this._logTx(add, label);
     this._save();
     return add;
+  }
+
+  spendCoins(amount, label = 'Osto') {
+    const cost = Math.max(0, Math.round(amount));
+    if (cost <= 0 || this.coins < cost) return false;
+    this.coins -= cost;
+    this._logTx(-cost, label);
+    this._save();
+    return true;
   }
 
   getLevel(id) {
@@ -327,8 +361,11 @@ export class GarageProgression {
   buyUpgrade(id) {
     const cost = this.getNextCost(id);
     if (cost === null || this.coins < cost) return false;
+    const def = UPGRADE_DEFS.find((u) => u.id === id);
+    const nextLv = this.getLevel(id) + 1;
     this.coins -= cost;
-    this.upgrades[id] = this.getLevel(id) + 1;
+    this.upgrades[id] = nextLv;
+    this._logTx(-cost, `${def?.icon || '🔧'} ${def?.name || id} → Lv ${nextLv}`);
     this._save();
     return true;
   }
@@ -336,8 +373,11 @@ export class GarageProgression {
   downgrade(id) {
     const cost = this.getDowngradeCost(id);
     if (cost === null || this.coins < cost) return false;
+    const def = UPGRADE_DEFS.find((u) => u.id === id);
+    const nextLv = Math.max(0, this.getLevel(id) - 1);
     this.coins -= cost;
-    this.upgrades[id] = Math.max(0, this.getLevel(id) - 1);
+    this.upgrades[id] = nextLv;
+    this._logTx(-cost, `⬇️ Purku: ${def?.name || id} → Lv ${nextLv}`);
     this._save();
     return true;
   }
@@ -347,11 +387,12 @@ export class GarageProgression {
     return unlockCost <= 0 || this.unlockedTracks.includes(trackId);
   }
 
-  unlockTrack(trackId, unlockCost) {
+  unlockTrack(trackId, unlockCost, trackName = '') {
     if (this.isTrackUnlocked(trackId, unlockCost)) return true;
     if (this.coins < unlockCost) return false;
     this.coins -= unlockCost;
     this.unlockedTracks.push(trackId);
+    this._logTx(-unlockCost, `🔓 Rata avattu: ${trackName || trackId}`);
     this._save();
     return true;
   }
@@ -366,12 +407,13 @@ export class GarageProgression {
     return PAINT_UNLOCK_COSTS[idx] || 500;
   }
 
-  buyPaint(idx) {
+  buyPaint(idx, paintName = '') {
     if (this.isPaintOwned(idx)) return true;
     const cost = this.getPaintCost(idx);
     if (this.coins < cost) return false;
     this.coins -= cost;
     this.tuning.ownedPaints.push(idx);
+    this._logTx(-cost, `🎨 Maali: ${paintName || '#' + idx}`);
     this._save();
     return true;
   }
@@ -387,6 +429,7 @@ export class GarageProgression {
       if (this.coins < def.cost) return false;
       this.coins -= def.cost;
       this.tuning.ownedStripes.push(id);
+      this._logTx(-def.cost, `🏁 Teippaus: ${def.name}`);
     }
     this.tuning.stripe = id;
     this._save();
@@ -404,6 +447,7 @@ export class GarageProgression {
       if (this.coins < def.cost) return false;
       this.coins -= def.cost;
       this.tuning.ownedRims.push(id);
+      this._logTx(-def.cost, `🛞 Vanteet: ${def.name}`);
     }
     this.tuning.rim = id;
     this._save();
@@ -426,7 +470,7 @@ export class GarageProgression {
    */
   getDriverTier() {
     const totalLv = this.getTotalUpgradeLevel();
-    if (totalLv >= 48) return { tier: 6, name: 'WRC Legenda', mult: 2.1 };
+    if (totalLv >= 48) return { tier: 6, name: 'Rallilegenda', mult: 2.1 };
     if (totalLv >= 36) return { tier: 5, name: 'Joensuun Kunkku', mult: 1.82 };
     if (totalLv >= 24) return { tier: 4, name: 'Rallimestari', mult: 1.56 };
     if (totalLv >= 14) return { tier: 3, name: 'Katukunkku', mult: 1.34 };

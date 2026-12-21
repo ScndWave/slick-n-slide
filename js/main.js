@@ -92,6 +92,7 @@ class GameApp {
     this.menuCenter = { x: 0, y: 0 };
 
     this._cacheUI();
+    this._loadSettings();
     this._bindMenuUI();
     this._registerServiceWorker();
     this._bootWorld();
@@ -124,7 +125,7 @@ class GameApp {
       hudDriftText: document.getElementById('hudDriftText'),
       hudDriftPoints: document.getElementById('hudDriftPoints'),
       hudRaceStats: document.getElementById('hudRaceStats'),
-      hudFreeStats: document.getElementById('hudFreeStats'),
+      hudTopCenterPanel: document.getElementById('hudTopCenterPanel'),
       hudStuntStats: document.getElementById('hudStuntStats'),
       hudStuntGates: document.getElementById('hudStuntGates'),
       hudStuntCones: document.getElementById('hudStuntCones'),
@@ -138,8 +139,12 @@ class GameApp {
       hudPos: document.getElementById('hudPos'),
       hudLap: document.getElementById('hudLap'),
       hudTime: document.getElementById('hudTime'),
-      hudFreeScore: document.getElementById('hudFreeScore'),
-      hudBestDrift: document.getElementById('hudBestDrift'),
+      settingsOverlay: document.getElementById('settingsOverlay'),
+      profileOverlay: document.getElementById('profileOverlay'),
+      profileCoins: document.getElementById('profileCoins'),
+      profileTierBadge: document.getElementById('profileTierBadge'),
+      profileStatsGrid: document.getElementById('profileStatsGrid'),
+      profileLedger: document.getElementById('profileLedger'),
       wantedBar: document.getElementById('wantedBar'),
       wantedStars: document.getElementById('wantedStars'),
       wantedStatus: document.getElementById('wantedStatus'),
@@ -184,7 +189,6 @@ class GameApp {
       minimapWrap: document.getElementById('minimapWrap'),
       minimapLabel: document.getElementById('minimapLabel'),
       btnMapSize: document.getElementById('btnMapSize'),
-      btnCamMode: document.getElementById('btnCamMode'),
       countdown: document.getElementById('countdownOverlay'),
       toast: document.getElementById('toastBanner'),
       touchControls: document.getElementById('touchControls'),
@@ -225,10 +229,6 @@ class GameApp {
       spawnGrid: document.getElementById('spawnGrid'),
       trackSection: document.getElementById('trackSection'),
       trackList: document.getElementById('trackList'),
-      policeOptionGroup: document.getElementById('policeOptionGroup'),
-      difficultyGroup: document.getElementById('difficultyGroup'),
-      raceOptionsGroup: document.getElementById('raceOptionsGroup'),
-      colorPicker: document.getElementById('colorPicker'),
       pauseOverlay: document.getElementById('pauseOverlay'),
       finishOverlay: document.getElementById('finishOverlay'),
       finishTitle: document.getElementById('finishTitle'),
@@ -246,11 +246,18 @@ class GameApp {
     this._syncCoinUI();
     this._renderMissions();
 
-    // Garage Modal Buttons (Main Menu, Pause Screen, Finish Screen!)
+    // Garage, Profile & Settings Modal Buttons
     document.getElementById('btnOpenGarage')?.addEventListener('click', () => this._openGarage());
     document.getElementById('btnPauseGarage')?.addEventListener('click', () => this._openGarage());
     document.getElementById('btnFinishGarage')?.addEventListener('click', () => this._openGarage());
     document.getElementById('btnCloseGarage')?.addEventListener('click', () => this._closeGarage());
+
+    document.getElementById('btnOpenSettings')?.addEventListener('click', () => this._openSettings());
+    document.getElementById('btnPauseSettings')?.addEventListener('click', () => this._openSettings());
+    document.getElementById('btnCloseSettings')?.addEventListener('click', () => this._closeSettings());
+
+    document.getElementById('btnOpenProfile')?.addEventListener('click', () => this._openProfile());
+    document.getElementById('btnCloseProfile')?.addEventListener('click', () => this._closeProfile());
     this.ui.tabGarageUpgrades?.addEventListener('click', () => {
       this.garageTab = 'upgrades';
       this._renderGarage();
@@ -501,50 +508,81 @@ class GameApp {
     });
 
     this._renderTrackList();
-    this._renderMenuColorPicker();
+    this._syncSettingsUI();
 
     document.querySelectorAll('[data-cam]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.renderer.setCameraMode(btn.dataset.cam);
-        this._syncCamButton();
-        document.querySelectorAll('[data-cam]').forEach((b) =>
-          b.classList.toggle('active', b === btn)
-        );
+        this._syncSettingsUI();
+        this._saveSettings();
       });
     });
 
     document.querySelectorAll('[data-police]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.police.enabled = btn.dataset.police === 'on';
-        document.querySelectorAll('[data-police]').forEach((b) =>
-          b.classList.toggle('active', b === btn)
-        );
+        this._syncSettingsUI();
+        this._saveSettings();
+      });
+    });
+
+    document.querySelectorAll('[data-sound]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.sound.setMuted(btn.dataset.sound === 'off');
+        this.ui.btnMute.textContent = this.sound.muted ? '🔇' : '🔊';
+        this._syncSettingsUI();
+        this._saveSettings();
+      });
+    });
+
+    document.querySelectorAll('[data-steer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.input.setSteerMode(btn.dataset.steer);
+        this._syncSettingsUI();
+        this._saveSettings();
+      });
+    });
+
+    document.querySelectorAll('[data-autogas]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.input.setAutoGas(btn.dataset.autogas === 'on');
+        this._syncSettingsUI();
+        this._saveSettings();
+      });
+    });
+
+    document.querySelectorAll('[data-zoom]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const zIdx = Number(btn.dataset.zoom);
+        if (isFinite(zIdx) && zIdx >= 0 && zIdx < CONFIG.ZOOM_LEVELS.length) {
+          this.renderer.zoomIndex = zIdx;
+        }
+        this._syncSettingsUI();
+        this._saveSettings();
       });
     });
 
     document.querySelectorAll('[data-difficulty]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.difficulty = btn.dataset.difficulty;
-        document.querySelectorAll('[data-difficulty]').forEach((b) =>
-          b.classList.toggle('active', b === btn)
-        );
+        this._syncSettingsUI();
+        this._saveSettings();
       });
     });
 
     document.querySelectorAll('[data-rivals]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.numRivals = Number(btn.dataset.rivals);
-        document.querySelectorAll('[data-rivals]').forEach((b) =>
-          b.classList.toggle('active', b === btn)
-        );
+        this._syncSettingsUI();
+        this._saveSettings();
       });
     });
     document.querySelectorAll('[data-laps]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.totalLaps = Number(btn.dataset.laps);
-        document.querySelectorAll('[data-laps]').forEach((b) =>
-          b.classList.toggle('active', b === btn)
-        );
+        this._syncSettingsUI();
+        this._saveSettings();
       });
     });
 
@@ -567,7 +605,6 @@ class GameApp {
       window.location.reload();
     });
 
-    this.ui.btnCamMode.addEventListener('click', () => this._toggleCameraMode());
     document.getElementById('btnZoomOut').addEventListener('click', () => {
       const z = this.renderer.zoomOut();
       this.showToast(`🔍 Näkymä: ${z.label}`);
@@ -666,6 +703,8 @@ class GameApp {
       this.sound.unlock();
       this.sound.setMuted(!this.sound.muted);
       this.ui.btnMute.textContent = this.sound.muted ? '🔇' : '🔊';
+      this._saveSettings();
+      this._syncSettingsUI();
     });
     document.getElementById('btnPause').addEventListener('click', () => this.togglePause());
 
@@ -688,18 +727,152 @@ class GameApp {
     document.getElementById('btnFinishMenu').addEventListener('click', () => this.openMenu());
   }
 
+  _loadSettings() {
+    try {
+      const raw = localStorage.getItem('slick_joensuu_settings_v1');
+      if (!raw) return;
+      const s = JSON.parse(raw);
+      if (s.cam === 'chase3d' || s.cam === 'topdown') this.renderer.setCameraMode(s.cam);
+      if (typeof s.police === 'boolean') this.police.enabled = s.police;
+      if (typeof s.muted === 'boolean') {
+        this.sound.setMuted(s.muted);
+        if (this.ui.btnMute) this.ui.btnMute.textContent = s.muted ? '🔇' : '🔊';
+      }
+      if (s.steerMode === 'buttons' || s.steerMode === 'slide') this.input.setSteerMode(s.steerMode);
+      if (typeof s.autoGas === 'boolean') this.input.setAutoGas(s.autoGas);
+      if (s.difficulty && CONFIG.DIFFICULTIES[s.difficulty]) this.difficulty = s.difficulty;
+      if ([0, 3, 5].includes(s.numRivals)) this.numRivals = s.numRivals;
+      if ([3, 5].includes(s.totalLaps)) this.totalLaps = s.totalLaps;
+      if (typeof s.zoomIndex === 'number' && s.zoomIndex >= 0 && s.zoomIndex < CONFIG.ZOOM_LEVELS.length) {
+        this.renderer.zoomIndex = s.zoomIndex;
+      }
+      if (typeof s.colorIdx === 'number' && this.garage.isPaintOwned(s.colorIdx)) {
+        this.selectedColorIdx = s.colorIdx;
+      }
+    } catch {}
+  }
+
+  _saveSettings() {
+    try {
+      localStorage.setItem(
+        'slick_joensuu_settings_v1',
+        JSON.stringify({
+          cam: this.renderer.cameraMode,
+          police: this.police.enabled,
+          muted: this.sound.muted,
+          steerMode: this.input.steerMode,
+          autoGas: this.input.autoGas,
+          difficulty: this.difficulty,
+          numRivals: this.numRivals,
+          totalLaps: this.totalLaps,
+          zoomIndex: this.renderer.zoomIndex,
+          colorIdx: this.selectedColorIdx,
+        })
+      );
+    } catch {}
+  }
+
+  _syncSettingsUI() {
+    document.querySelectorAll('[data-cam]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.cam === this.renderer.cameraMode)
+    );
+    document.querySelectorAll('[data-police]').forEach((b) =>
+      b.classList.toggle('active', (b.dataset.police === 'on') === this.police.enabled)
+    );
+    document.querySelectorAll('[data-sound]').forEach((b) =>
+      b.classList.toggle('active', (b.dataset.sound === 'off') === this.sound.muted)
+    );
+    document.querySelectorAll('[data-steer]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.steer === this.input.steerMode)
+    );
+    document.querySelectorAll('[data-autogas]').forEach((b) =>
+      b.classList.toggle('active', (b.dataset.autogas === 'on') === this.input.autoGas)
+    );
+    document.querySelectorAll('[data-difficulty]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.difficulty === this.difficulty)
+    );
+    document.querySelectorAll('[data-rivals]').forEach((b) =>
+      b.classList.toggle('active', Number(b.dataset.rivals) === this.numRivals)
+    );
+    document.querySelectorAll('[data-laps]').forEach((b) =>
+      b.classList.toggle('active', Number(b.dataset.laps) === this.totalLaps)
+    );
+    document.querySelectorAll('[data-zoom]').forEach((b) =>
+      b.classList.toggle('active', Number(b.dataset.zoom) === this.renderer.zoomIndex)
+    );
+  }
+
+  _openSettings() {
+    this._syncSettingsUI();
+    this.ui.settingsOverlay?.classList.remove('hidden');
+  }
+
+  _closeSettings() {
+    this._saveSettings();
+    this.ui.settingsOverlay?.classList.add('hidden');
+  }
+
+  _openProfile() {
+    this._renderProfile();
+    this.ui.profileOverlay?.classList.remove('hidden');
+  }
+
+  _closeProfile() {
+    this.ui.profileOverlay?.classList.add('hidden');
+  }
+
+  _renderProfile() {
+    const tier = this.garage.getDriverTier();
+    if (this.ui.profileCoins) this.ui.profileCoins.textContent = formatCoins(this.garage.coins);
+    if (this.ui.profileTierBadge) {
+      this.ui.profileTierBadge.textContent = `TASO ${tier.tier} • ${tier.name.toUpperCase()} (×${tier.mult.toFixed(2)})`;
+    }
+    if (this.ui.profileStatsGrid) {
+      const upLv = this.garage.getTotalUpgradeLevel();
+      const maxLv = UPGRADE_DEFS.length * MAX_UPGRADE_LEVEL;
+      const unlockedRaces = TRACK_DEFS.filter((t) => this.garage.isTrackUnlocked(t.id, t.unlockCost || 0)).length;
+      const stunts = this.gta.completedStunts.size;
+      this.ui.profileStatsGrid.innerHTML = `
+        <div class="pstat-card"><span>Ansaittu yhteensä</span><strong class="mono">${formatCoins(this.garage.totalEarned)}</strong></div>
+        <div class="pstat-card"><span>Viritykset</span><strong class="mono">${upLv} / ${maxLv}</strong></div>
+        <div class="pstat-card"><span>Suoritetut tehtävät</span><strong class="mono">${this.missions.completedCount} kpl</strong></div>
+        <div class="pstat-card"><span>Radat &amp; Hypyt</span><strong class="mono">${unlockedRaces}/${TRACK_DEFS.length} • ${stunts}/12</strong></div>
+      `;
+    }
+    this._renderMissions();
+    if (this.ui.profileLedger) {
+      const rows = this.garage.ledger || [];
+      if (!rows.length) {
+        this.ui.profileLedger.innerHTML = `<div class="ledger-empty">Ei vielä tapahtumia — aja kaduilla, suorita tehtäviä ja käy Autotallissa!</div>`;
+      } else {
+        this.ui.profileLedger.innerHTML = rows
+          .map((tx) => {
+            const isPos = tx.amount >= 0;
+            const d = new Date(tx.ts || Date.now());
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            const amtStr = `${isPos ? '+' : ''}${formatCoins(tx.amount)}`;
+            return `
+              <div class="ledger-row ${isPos ? 'pos' : 'neg'}">
+                <span class="ledger-time mono">${hh}:${mm}</span>
+                <span class="ledger-label">${tx.label}</span>
+                <strong class="ledger-amt mono">${amtStr}</strong>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    }
+  }
+
   _syncCamButton() {
-    const isChase = this.renderer.cameraMode === 'chase3d';
-    this.ui.btnCamMode.textContent = isChase ? '🎥 3D' : '🗺️ 2D';
-    this.ui.btnCamMode.classList.toggle('active-toggle', isChase);
+    this._syncSettingsUI();
   }
 
   _toggleCameraMode() {
     const mode = this.renderer.toggleCameraMode();
-    this._syncCamButton();
-    document.querySelectorAll('[data-cam]').forEach((b) =>
-      b.classList.toggle('active', b.dataset.cam === mode)
-    );
+    this._syncSettingsUI();
+    this._saveSettings();
     this.showToast(mode === 'chase3d' ? '🎥 Takaviisto 3D -kuvakulma' : '🗺️ Ylhäältä 2.5D -kuvakulma');
   }
 
@@ -728,10 +901,7 @@ class GameApp {
     this.ui.modeRaceBtn.classList.toggle('active', mode === 'race');
     this.ui.modeStuntBtn.classList.toggle('active', mode === 'stunt');
     this.ui.spawnSection.classList.toggle('hidden', mode !== 'free');
-    this.ui.policeOptionGroup.classList.toggle('hidden', mode !== 'free');
     this.ui.trackSection.classList.toggle('hidden', mode !== 'race');
-    this.ui.difficultyGroup.classList.toggle('hidden', mode !== 'race');
-    this.ui.raceOptionsGroup.classList.toggle('hidden', mode !== 'race');
     this.ui.stuntSection.classList.toggle('hidden', mode !== 'stunt');
     if (mode === 'stunt') {
       this.menuCenter = { x: CONFIG.PILKKO_LOT.x, y: CONFIG.PILKKO_LOT.y };
@@ -805,22 +975,28 @@ class GameApp {
     TRACK_DEFS.forEach((def, idx) => {
       const unlocked = this.garage.isTrackUnlocked(def.id, def.unlockCost || 0);
       const isGravel = def.surface === 'gravel';
+      const isSnow = def.weather === 'snow' || def.surface === 'snow';
+      const isRain = def.weather === 'rain';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className =
         'track-item' +
         (idx === this.selectedTrackIdx && unlocked ? ' active' : '') +
         (unlocked ? '' : ' locked') +
-        (isGravel ? ' gravel' : '');
-      const lockHtml = unlocked
-        ? isGravel
-          ? `<span class="track-badge gravel">🌲 SORA</span>`
-          : ''
-        : `<span class="track-badge lock">🔒 ${formatCoins(def.unlockCost)}</span>`;
+        (isSnow ? ' snow' : isRain ? ' rain' : isGravel ? ' gravel' : '');
+      const tagHtml = !unlocked
+        ? `<span class="track-badge lock">🔒 ${formatCoins(def.unlockCost)}</span>`
+        : isSnow
+        ? `<span class="track-badge snow">❄️ TALVI</span>`
+        : isRain
+        ? `<span class="track-badge rain">🌧️ SADE</span>`
+        : isGravel
+        ? `<span class="track-badge gravel">🌲 SORA</span>`
+        : '';
       btn.innerHTML = `
         <div class="track-name-row">
           <span class="track-name">${def.name}</span>
-          ${lockHtml}
+          ${tagHtml}
         </div>
         <div class="track-meta">${def.district} • ${def.difficulty}<br/>${def.subtitle}</div>
       `;
@@ -830,7 +1006,7 @@ class GameApp {
             this.showToast(`🔒 ${def.name}: tarvitset ${formatCoins(def.unlockCost)} avataksesi radan!`);
             return;
           }
-          if (this.garage.unlockTrack(def.id, def.unlockCost)) {
+          if (this.garage.unlockTrack(def.id, def.unlockCost, def.name)) {
             this.sound.unlock();
             this.sound.playLapFanfare(true);
             this.selectedTrackIdx = idx;
@@ -852,34 +1028,10 @@ class GameApp {
   }
 
   _renderMenuColorPicker() {
-    if (!this.ui.colorPicker) return;
+    // Paint selection moved cleanly into Garage -> Tuunaus (base car starts White!)
     if (!this.garage.isPaintOwned(this.selectedColorIdx)) {
       this.selectedColorIdx = 0;
     }
-    this.ui.colorPicker.innerHTML = '';
-    CONFIG.CAR_COLORS.forEach((col, idx) => {
-      const owned = this.garage.isPaintOwned(idx);
-      const cost = this.garage.getPaintCost(idx);
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className =
-        'color-dot' +
-        (idx === this.selectedColorIdx ? ' active' : '') +
-        (owned ? '' : ' locked');
-      dot.style.background = col.body;
-      dot.title = owned ? col.name : `${col.name} — Osta Autotallista (${formatCoins(cost)})`;
-      if (!owned) dot.textContent = '🔒';
-      dot.addEventListener('click', () => {
-        if (!owned) {
-          this.showToast(`🔒 ${col.name} maksaa ${formatCoins(cost)} — osta Autotallin Tuunauksesta!`);
-          return;
-        }
-        this.selectedColorIdx = idx;
-        this._renderMenuColorPicker();
-        this.net.setLocalProfile(this.ui.wlNameInput?.value || '', idx);
-      });
-      this.ui.colorPicker.appendChild(dot);
-    });
   }
 
   _syncCoinUI() {
@@ -888,11 +1040,12 @@ class GameApp {
     if (this.ui.menuCoins) this.ui.menuCoins.textContent = txt;
     if (this.ui.hudCoins) this.ui.hudCoins.textContent = txt;
     if (this.ui.garageCoins) this.ui.garageCoins.textContent = txt;
+    if (this.ui.profileCoins) this.ui.profileCoins.textContent = txt;
     if (this.ui.menuDriverTier) {
       this.ui.menuDriverTier.textContent = `Taso ${tier.tier} (×${tier.mult.toFixed(2)})`;
     }
     if (this.ui.garageTierBadge) {
-      this.ui.garageTierBadge.textContent = `MINI COOPER • TASO ${tier.tier} ${tier.name.toUpperCase()} (×${tier.mult.toFixed(2)})`;
+      this.ui.garageTierBadge.textContent = `RETRO HATCH • TASO ${tier.tier} ${tier.name.toUpperCase()} (×${tier.mult.toFixed(2)})`;
     }
     if (this.ui.garageAffordDot) {
       this.ui.garageAffordDot.classList.toggle('hidden', !this.garage.canAffordAny());
@@ -947,7 +1100,7 @@ class GameApp {
     const mult = this.garage.getEconomyMult();
     for (const m of done) {
       const pay = Math.round(m.reward * mult);
-      this.garage.addCoins(pay);
+      this.garage.addCoins(pay, `🎯 Tehtävä: ${m.label}`);
       this.sound.playLapFanfare(true);
       this.showToast(`🎯 HAASTE SUORITETTU: ${m.label} (+${formatCoins(pay)})!`, 0.2);
       if (this.playerCar) {
@@ -1068,7 +1221,7 @@ class GameApp {
       }`;
       btn.addEventListener('click', () => {
         if (!owned) {
-          if (!this.garage.buyPaint(idx)) {
+          if (!this.garage.buyPaint(idx, col.name)) {
             this.showToast(`Tarvitset ${formatCoins(cost)} tähän väriin!`);
             return;
           }
@@ -1078,7 +1231,7 @@ class GameApp {
           this.sound.playPickup();
         }
         this.selectedColorIdx = idx;
-        this.ui.colorPicker?.querySelectorAll('.color-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+        this._saveSettings();
         this.net.setLocalProfile(this.ui.wlNameInput?.value || '', idx);
         this._renderGarage();
       });
@@ -1147,7 +1300,12 @@ class GameApp {
 
   _rewardCoins(amount, x, y, popupText = null, isStreetWin = false) {
     const scaled = Math.round(amount * this.garage.getEconomyMult());
-    const gained = this.garage.addCoins(scaled);
+    const txLabel = isStreetWin
+      ? '🏁 Katukisan voitto'
+      : popupText
+      ? popupText.replace(/\s*\+\d+\s*€/, '').trim()
+      : 'Palkkio';
+    const gained = this.garage.addCoins(scaled, txLabel);
     if (gained <= 0) return;
     this._syncCoinUI();
     if (isFinite(x) && isFinite(y)) {
@@ -1161,7 +1319,7 @@ class GameApp {
   _handleDriftBank(score, x, y, mult = 1) {
     const stats = this.garage.getCarStats();
     const earned = Math.min(180, Math.max(4, Math.round(score * 0.03 * stats.driftCoinMult * stats.economyMult)));
-    this.garage.addCoins(earned);
+    this.garage.addCoins(earned, mult > 1 ? `💨 Sladi-combo ×${mult}` : '💨 Sladi-palkkio');
     this._syncCoinUI();
     this.sound.playCashRegister();
     const multTag = mult > 1 ? ` ×${mult}` : '';
@@ -1171,6 +1329,7 @@ class GameApp {
   }
 
   _applyRandomRespray() {
+    // Only resprays among paints the player actually owns (no free paints!)
     const ownedPool = CONFIG.CAR_COLORS.map((_, idx) => idx).filter(
       (idx) => idx !== this.selectedColorIdx && this.garage.isPaintOwned(idx)
     );
@@ -1180,7 +1339,7 @@ class GameApp {
     if (this.playerCar) {
       this.playerCar.color = CONFIG.CAR_COLORS[nextIdx];
     }
-    this.ui.colorPicker?.querySelectorAll('.color-dot').forEach((d, i) => d.classList.toggle('active', i === nextIdx));
+    this._saveSettings();
     this.net.setLocalProfile(this.ui.wlNameInput?.value || '', nextIdx);
   }
 
@@ -1206,6 +1365,8 @@ class GameApp {
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
     this.ui.garageOverlay?.classList.add('hidden');
+    this.ui.settingsOverlay?.classList.add('hidden');
+    this.ui.profileOverlay?.classList.add('hidden');
     this.ui.countdown.classList.add('hidden');
     this.ui.menuOverlay.classList.remove('hidden');
     this._syncCoinUI();
@@ -1359,10 +1520,10 @@ class GameApp {
     };
 
     if (this.mode === 'stunt') {
-      // TEMPPURATA: Pilkon K-Citymarket Cone Slalom / Gymkhana!
+      // TEMPPURATA: Pilkon Ostoskeskus Cone Slalom / Gymkhana!
       this.activeTrack = null;
+      this.ui.hudTopCenterPanel?.classList.remove('hidden');
       this.ui.hudRaceStats.classList.add('hidden');
-      this.ui.hudFreeStats.classList.add('hidden');
       this.ui.hudStuntStats.classList.remove('hidden');
       this.ui.wantedBar.classList.add('hidden');
       this.ui.bustedWrap.classList.add('hidden');
@@ -1386,7 +1547,7 @@ class GameApp {
             angle: sp.angle,
           };
         }, 'none');
-        this.showToast(`📱 ${count}P TEMPPURATA: ${course.name} — Pilkon Citymarket!`);
+        this.showToast(`📱 ${count}P TEMPPURATA: ${course.name} — Pilkon Ostoskeskus!`);
       } else {
         const p1 = new Car({
           id: 'player',
@@ -1420,9 +1581,10 @@ class GameApp {
           this.players.push(p2);
           this.cars.push(p2);
         }
-        this.showToast(`🚧 Pilkon Citymarket: ${course.name} — Pujottele kartiot kaatamatta!`);
+        this.showToast(`🚧 Pilkon Ostoskeskus: ${course.name} — Pujottele kartiot kaatamatta!`);
       }
 
+      for (const c of this.cars) c.weather = 'clear';
       this.coins.spawnForStunt(this.stunt);
       this.state = 'countdown';
       this.countdownTimer = 2.6;
@@ -1437,8 +1599,8 @@ class GameApp {
         return;
       }
 
+      this.ui.hudTopCenterPanel?.classList.remove('hidden');
       this.ui.hudRaceStats.classList.remove('hidden');
-      this.ui.hudFreeStats.classList.add('hidden');
       this.ui.hudStuntStats.classList.add('hidden');
       this.ui.wantedBar.classList.add('hidden');
       this.ui.bustedWrap.classList.add('hidden');
@@ -1508,9 +1670,11 @@ class GameApp {
         );
       }
 
-      // Enable gravel rally physics & brown dust plumes across the entire stage on Gravel/Forest tracks!
-      if (this.activeTrack.surface === 'gravel') {
-        for (const c of this.cars) c.forceGravel = true;
+      // Enable gravel rally physics & weather physics (Rain / Snow-Ice) across the entire stage!
+      const stageWeather = this.activeTrack.weather || 'clear';
+      for (const c of this.cars) {
+        c.forceGravel = this.activeTrack.surface === 'gravel';
+        c.weather = stageWeather;
       }
 
       this.weapons.spawnPickups(this.activeTrack.pickupSpawns);
@@ -1520,23 +1684,31 @@ class GameApp {
       this.countdownTimer = 3.2;
       this.lastCountdownBeep = 4;
       this.ui.countdown.classList.remove('hidden');
+      const condNote =
+        stageWeather === 'snow'
+          ? ' • ❄️ Liukas lumi/jää!'
+          : stageWeather === 'rain'
+          ? ' • 🌧️ Märkä tie!'
+          : this.activeTrack.surface === 'gravel'
+          ? ' • 🌲 Liukas sora!'
+          : '';
       this.showToast(
         isNetMP
-          ? `📱 ${this.net.playerCount}P MONINPELIKISA: ${def.name} — Valmiina!`
+          ? `📱 ${this.net.playerCount}P MONINPELIKISA: ${def.name}${condNote}`
           : is2P
           ? `👥 KAKSINPELI: ${def.name} • P1 (WASD) vs P2 (Nuolet)!`
-          : `🏁 ${def.name} • Taso: ${CONFIG.DIFFICULTIES[this.difficulty]?.label || 'Normaali'}`
+          : `🏁 ${def.name}${condNote} • Taso: ${CONFIG.DIFFICULTIES[this.difficulty]?.label || 'Normaali'}`
       );
     } else {
-      // FREEMODE: keep minimap compact on short mobile landscape screens so car stays 100% visible!
+      // FREEMODE: clean top-center HUD (no clutter), compact minimap on narrow screens!
       this.activeTrack = null;
+      this.ui.hudTopCenterPanel?.classList.add('hidden');
       this.ui.hudRaceStats.classList.add('hidden');
       this.ui.hudStuntStats.classList.add('hidden');
-      this.ui.hudFreeStats.classList.remove('hidden');
       const isShortScreen = window.innerHeight < 560 || window.innerWidth < 700;
       this._setMapSize(is2P || isShortScreen ? 0 : 1);
 
-      // Populate Pilkon Citymarket parking lot with interactive slalom cones in Freemode too!
+      // Populate Pilkon Ostoskeskus parking lot with interactive slalom cones in Freemode too!
       this.stunt.setupFreePlayCones();
 
       const zone = CONFIG.SPAWN_ZONES[this.selectedSpawnIdx];
@@ -1759,7 +1931,10 @@ class GameApp {
     const basePodium = playerPos === 1 ? 170 : playerPos === 2 ? 95 : playerPos === 3 ? 55 : 25;
     const trackMult = this.activeTrack.def.prizeMult || 1.0;
     const podiumReward = Math.round(basePodium * trackMult * this.garage.getEconomyMult());
-    this.garage.addCoins(podiumReward);
+    this.garage.addCoins(
+      podiumReward,
+      `🏆 Kisa (${playerPos}. sija): ${this.activeTrack.def.name}`
+    );
     this._syncCoinUI();
 
     if (this.players.length === 2) {
@@ -1800,10 +1975,10 @@ class GameApp {
       ? 85
       : 40;
     const medalReward = Math.round(baseMedal * this.garage.getEconomyMult());
-    this.garage.addCoins(medalReward);
+    this.garage.addCoins(medalReward, `🚧 Temppurata: ${summary.courseName}`);
     this._syncCoinUI();
 
-    this.ui.finishBadge.textContent = `PILKON CITYMARKET • ${summary.courseName.toUpperCase()}`;
+    this.ui.finishBadge.textContent = `PILKON OSTOSKESKUS • ${summary.courseName.toUpperCase()}`;
     this.ui.finishTitle.textContent = `${summary.medal}  ${formatTime(summary.totalTime)}`;
     if (this.ui.finishCoinsBanner) {
       this.ui.finishCoinsBanner.textContent = `💰 Mitalipalkinto +${formatCoins(medalReward)} • Ajo yhteensä +${formatCoins(this.garage.sessionCoins)} (Kassa: ${formatCoins(this.garage.coins)})`;
@@ -1867,8 +2042,6 @@ class GameApp {
       } else {
         this.ui.p1Stat.textContent = `Sladi: ${p1.totalDriftScore + p1.driftComboScore}`;
         this.ui.p2Stat.textContent = `Sladi: ${p2.totalDriftScore + p2.driftComboScore}`;
-        this.ui.hudFreeScore.textContent = p1.totalDriftScore + p2.totalDriftScore;
-        this.ui.hudBestDrift.textContent = Math.max(p1.bestDriftCombo, p2.bestDriftCombo);
       }
       return;
     }
@@ -1924,9 +2097,6 @@ class GameApp {
       this.ui.hudLap.textContent = `${p.lap}/${this.totalLaps}`;
       this.ui.hudTime.textContent = formatTime(this.raceTime);
     } else {
-      this.ui.hudFreeScore.textContent = p.totalDriftScore + p.driftComboScore;
-      this.ui.hudBestDrift.textContent = Math.max(p.bestDriftCombo, p.driftComboScore);
-
       const stars = this.police.wantedLevel;
       this.ui.wantedBar.classList.toggle('hidden', stars <= 0);
       if (stars > 0) {
@@ -2017,6 +2187,8 @@ class GameApp {
       this.sound.unlock();
       this.sound.setMuted(!this.sound.muted);
       this.ui.btnMute.textContent = this.sound.muted ? '🔇' : '🔊';
+      this._saveSettings();
+      this._syncSettingsUI();
     }
     if (this.input.consumeAction('pause')) {
       if (this.state === 'playing' || this.state === 'paused') this.togglePause();
@@ -2202,7 +2374,7 @@ class GameApp {
               this.nearMissCooldowns.set(other.id, nowT);
               p.boostCombo(90);
               const bonus = Math.round((6 + Math.min(4, p.comboMult)) * this.garage.getEconomyMult());
-              this.garage.addCoins(bonus);
+              this.garage.addCoins(bonus, '⚡ Läheltä piti -ohitus');
               this._syncCoinUI();
               this.sound.playCoin(Math.min(7, p.comboMult + 2));
               this.coins.addPopup(p.x, p.y, `⚡ LÄHELTÄ PITI! ×${p.comboMult} (+${bonus} €)`, '#38bdf8');

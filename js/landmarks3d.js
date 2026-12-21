@@ -643,7 +643,7 @@ export function drawSpecialLandmarks3D(ctx, worldToScreen, proj, minX, minY, max
     drawWorldPrism(ctx, worldToScreen, proj, stg, 0, 6.0, ['#be123c', '#9f1239', '#881337', '#e11d48'], '#f43f5e');
 
     const lbl = worldToScreen(cx, cy, 14, proj);
-    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '🎸 ILOSAARI • KERUBI', '#fb923c');
+    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '🎸 ILOSAARI • PAVILJONKI', '#fb923c');
   }
 
   // =========================================================================
@@ -689,7 +689,7 @@ export function drawSpecialLandmarks3D(ctx, worldToScreen, proj, minX, minY, max
     }
 
     const lbl = worldToScreen(cx, cy, 18.5, proj);
-    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '🚆 RAUTATIEASEMA (VR)', '#4ade80');
+    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '🚆 RAUTATIEASEMA', '#4ade80');
   }
 
   // =========================================================================
@@ -800,7 +800,7 @@ export function drawSpecialLandmarks3D(ctx, worldToScreen, proj, minX, minY, max
     drawWorldPrism(ctx, worldToScreen, proj, entry, 0, 7.5, ['#dc2626', '#111827', '#b91c1c', '#ef4444'], '#dc2626');
 
     const lbl = worldToScreen(cx, cy, 26, proj);
-    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '🏒 MEHTIMÄEN JÄÄHALLI (PKS AREENA)', '#f87171');
+    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '🏒 MEHTIMÄEN JÄÄHALLI', '#f87171');
 
     // 9b. Harjoitusjäähalli right beside it (-1271, 54)
     const hx = -1271, hy = 54;
@@ -872,7 +872,7 @@ export function drawSpecialLandmarks3D(ctx, worldToScreen, proj, minX, minY, max
       '#e2e8f0'
     );
     const lbl = worldToScreen(cx, cy, 17, proj);
-    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '⚾ BOLT STADION (JoMa)', '#fca5a5');
+    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '⚾ MEHTIMÄEN STADION', '#fca5a5');
   }
 
   // =========================================================================
@@ -989,7 +989,7 @@ export function drawSpecialLandmarks3D(ctx, worldToScreen, proj, minX, minY, max
       '#cbd5e1'
     );
     const lbl = worldToScreen(storeCx, storeCy, 12.5, proj);
-    _drawLandmarkBadge(ctx, lbl.x, lbl.y, 'K-CITYMARKET PILKKO', '#fb923c');
+    _drawLandmarkBadge(ctx, lbl.x, lbl.y, 'PILKON OSTOSKESKUS', '#fb923c');
   }
 
   // =========================================================================
@@ -1007,7 +1007,7 @@ export function drawSpecialLandmarks3D(ctx, worldToScreen, proj, minX, minY, max
     const pylon = rectWorld(cx - 22, cy + 10, 2.0, 2.0, 0.3);
     drawWorldPrism(ctx, worldToScreen, proj, pylon, 0, 18, ['#facc15', '#ef4444', '#2563eb', '#facc15'], '#facc15');
     const lbl = worldToScreen(cx, cy, 21, proj);
-    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '⛽ ABC MARJALA', '#fde047');
+    _drawLandmarkBadge(ctx, lbl.x, lbl.y, '⛽ MARJALAN ASEMA', '#fde047');
   }
 
   // =========================================================================

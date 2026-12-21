@@ -76,6 +76,7 @@ export class Car {
     this.onBridge = false;
     this.onGravel = false;
     this.forceGravel = false;
+    this.weather = 'clear'; // 'clear' | 'rain' | 'snow'
     this.brakeStopHold = 0;
     this.streetName = 'Joensuu';
     this.speedLimit = 50;
@@ -296,7 +297,7 @@ export class Car {
     this.onBridge = surf.onBridge;
     this.onGravel = !inPilkko && !inAirport && !this.onBridge && (this.forceGravel || !!surf.onGravel);
     if (inPilkko) {
-      this.streetName = 'Pilkon Citymarket (Parkki)';
+      this.streetName = 'Pilkon Ostoskeskus (Parkki)';
       this.speedLimit = 40;
     } else if (inAirport) {
       this.streetName = 'Joensuun Lentoasema (EFJO)';
@@ -363,10 +364,13 @@ export class Car {
 
       const speedFactor = Math.min(1, speedNow / 5.2);
       const reverseSign = isHandbrakeTurn ? 1 : vFwd >= -0.8 ? 1 : -1;
+      const isSnow = this.weather === 'snow';
+      const isRain = this.weather === 'rain';
+      const surfSteerBoost = this.onGravel || isSnow ? 1.1 : 1.0;
       const suspMult = u?.steerMult || 1.0;
       const baseSteerRate = activeDrift
-        ? CONFIG.DRIFT_STEER_RATE * (u ? u.driftSteerMult : 1.0) * suspMult
-        : CONFIG.STEER_RATE * suspMult;
+        ? CONFIG.DRIFT_STEER_RATE * (u ? u.driftSteerMult : 1.0) * suspMult * surfSteerBoost
+        : CONFIG.STEER_RATE * suspMult * surfSteerBoost;
       const maxSteerRate = isHandbrakeTurn
         ? baseSteerRate * (CONFIG.HANDBRAKE_STEER_MULT || 1.48)
         : baseSteerRate;
@@ -383,7 +387,9 @@ export class Car {
         this.angle += this.angVel * dt;
       } else {
         let targetAngVel = steer * maxSteerRate * speedFactor * reverseSign;
-        const alignStrength = isHandbrakeTurn ? 0.22 : drift ? 0.58 : activeDrift ? 1.45 : CONFIG.ALIGN_TORQUE;
+        const alignSurf = isSnow ? 0.62 : this.onGravel ? 0.78 : isRain ? 0.85 : 1.0;
+        const alignStrength =
+          (isHandbrakeTurn ? 0.22 : drift ? 0.58 : activeDrift ? 1.45 : CONFIG.ALIGN_TORQUE) * alignSurf;
         const clampedSlip = Math.max(-1.05, Math.min(1.05, velSlip));
         const alignPull = clampedSlip * alignStrength * speedFactor;
 
@@ -402,7 +408,8 @@ export class Car {
       vFwd = this.vx * cos + this.vy * sin;
       vLat = -this.vx * sin + this.vy * cos;
 
-      const accel = isTraffic
+      const surfaceAccelMult = isSnow ? 0.86 : this.onGravel ? 0.94 : 1.0;
+      const accel = (isTraffic
         ? 15
         : isPolice
         ? this.sirenActive
@@ -410,8 +417,9 @@ export class Car {
           : 15
         : CONFIG.ACCEL *
           (u ? u.accelMult : 1.0) *
-          (this.turboTimer > 0 ? 1.48 : activeDrift ? CONFIG.DRIFT_THRUST_BOOST : 1.0);
-      const brakeMult = u?.brakeMult || 1.0;
+          (this.turboTimer > 0 ? 1.48 : activeDrift ? CONFIG.DRIFT_THRUST_BOOST : 1.0)) * surfaceAccelMult;
+      const surfaceBrakeMult = isSnow ? 0.58 : isRain ? 0.76 : this.onGravel ? 0.78 : 1.0;
+      const brakeMult = (u?.brakeMult || 1.0) * surfaceBrakeMult;
 
       if (throttle > 0) {
         this.brakeStopHold = 0;
@@ -467,8 +475,11 @@ export class Car {
       } else if (Math.abs(steer) > 0.6 && speedNow > 22 && !isTraffic) {
         latGrip = CONFIG.GRIP_LATERAL * 0.78;
       }
-      if (!this.onRoad) latGrip *= 0.62;
-      else if (this.onGravel) latGrip *= 0.74;
+      if (!this.onRoad) latGrip *= 0.55;
+      else if (this.weather === 'snow') latGrip *= 0.38;
+      else if (this.onGravel && this.weather === 'rain') latGrip *= 0.42;
+      else if (this.onGravel) latGrip *= 0.50;
+      else if (this.weather === 'rain') latGrip *= 0.62;
 
       vLat *= Math.max(0, 1 - latGrip * dt);
 
@@ -554,6 +565,8 @@ export class Car {
       if (dist > 0.22 && dist < 8) {
         const skidColor = isOilSlip
           ? '#05070a'
+          : this.weather === 'snow'
+          ? '#94a3b8'
           : this.onGravel || !this.onRoad
           ? '#4a3826'
           : '#0b0e13';
@@ -561,21 +574,35 @@ export class Car {
         particles.addSkid(this.prevRearLeft.x, this.prevRearLeft.y, wheels.left.x, wheels.left.y, alpha, skidColor);
         particles.addSkid(this.prevRearRight.x, this.prevRearRight.y, wheels.right.x, wheels.right.y, alpha, skidColor);
       }
-      if (Math.random() < this.driftAmount * 0.78) {
+      if (Math.random() < this.driftAmount * 0.82) {
         const w = Math.random() < 0.5 ? wheels.left : wheels.right;
+        const plumeColor =
+          this.weather === 'snow'
+            ? 'rgba(241, 245, 249, 0.72)'
+            : this.weather === 'rain'
+            ? 'rgba(186, 230, 253, 0.52)'
+            : this.onGravel || !this.onRoad
+            ? 'rgba(176, 142, 102, 0.64)'
+            : 'rgba(226, 232, 240, 0.48)';
         particles.spawnSmoke(
           w.x,
           w.y,
           -this.vx * 0.14,
           -this.vy * 0.14,
-          0.65 + this.driftAmount * 0.65,
-          this.onGravel || !this.onRoad ? 'rgba(176, 142, 102, 0.58)' : 'rgba(226, 232, 240, 0.48)'
+          0.7 + this.driftAmount * 0.7,
+          plumeColor
         );
       }
-    } else if (this.onGravel && this.speed > 10 && Math.random() < 0.45) {
-      // Rooster-tail gravel dust cloud even while driving straight on dirt/forest roads!
+    } else if ((this.onGravel || this.weather === 'snow' || this.weather === 'rain') && this.speed > 9 && Math.random() < 0.52) {
+      // Rooster-tail gravel dust, snow powder, or rain spray behind tires!
       const w = Math.random() < 0.5 ? wheels.left : wheels.right;
-      particles.spawnSmoke(w.x, w.y, -this.vx * 0.12, -this.vy * 0.12, 0.75, 'rgba(168, 134, 96, 0.48)');
+      const sprayCol =
+        this.weather === 'snow'
+          ? 'rgba(241, 245, 249, 0.62)'
+          : this.weather === 'rain'
+          ? 'rgba(186, 230, 253, 0.44)'
+          : 'rgba(168, 134, 96, 0.55)';
+      particles.spawnSmoke(w.x, w.y, -this.vx * 0.12, -this.vy * 0.12, 0.8, sprayCol);
     }
 
     if (this.turboTimer > 0 && Math.random() < 0.85) {

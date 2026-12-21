@@ -12,7 +12,7 @@ const RACER_NAMES = [
   'Sami GT',
   'Noora RS',
   'Kari Turbo',
-  'Mika JCW',
+  'Mika Sport',
   'Veera Drift',
   'Olli Rally',
   'Joni Works',

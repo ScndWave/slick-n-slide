@@ -136,6 +136,7 @@ export const TRACK_DEFS = [
     subtitle: 'Nopea soratie Joensuun lentokentän metsäreunassa!',
     difficulty: 'Pro Sora • ~1,7 km',
     surface: 'gravel',
+    weather: 'clear',
     unlockCost: 2600,
     prizeMult: 1.88,
     center: [-7100, -5600],
@@ -143,14 +144,57 @@ export const TRACK_DEFS = [
     targetLength: 1650,
   },
   {
-    id: 'hoytiainen-rally',
-    name: '🌲 Höytiäisen Erikoiskoe',
-    district: 'Pohjois-Maaseutu • SORA & METSÄ',
-    subtitle: 'Suomen rallilegendan kaltainen huippunopea metsäerikoiskoe!',
-    difficulty: 'WRC Sora • ~2,0 km',
+    id: 'pielisjoki-rain',
+    name: '🌧️ Pielisjoen Sadegp',
+    district: 'Keskusta • SADEKELI',
+    subtitle: 'Liukas märkä asvaltti & kaatosade jokirannassa!',
+    difficulty: 'Sade • ~1,5 km',
+    surface: 'asphalt',
+    weather: 'rain',
+    unlockCost: 1450,
+    prizeMult: 1.65,
+    center: [-100, 0],
+    autoLoop: true,
+    targetLength: 1500,
+  },
+  {
+    id: 'rantakyla-rain',
+    name: '🌧️ Rantakylän Saderalli',
+    district: 'Rantakylä • MÄRKÄ SORA',
+    subtitle: 'Mutainen saderalli Itä-Joensuun hiekkateillä!',
+    difficulty: 'Sade & Sora • ~1,6 km',
     surface: 'gravel',
-    unlockCost: 3400,
-    prizeMult: 2.15,
+    weather: 'rain',
+    unlockCost: 2250,
+    prizeMult: 1.92,
+    center: [2780, -2110],
+    autoLoop: true,
+    targetLength: 1550,
+  },
+  {
+    id: 'marjala-winter',
+    name: '❄️ Talviralli Marjala',
+    district: 'Marjala • LUMI & JÄÄ',
+    subtitle: 'Jäiset tiet, lumipyry & hurjat talvisladit!',
+    difficulty: 'Talvi • ~1,5 km',
+    surface: 'snow',
+    weather: 'snow',
+    unlockCost: 3100,
+    prizeMult: 2.25,
+    center: [-5020, -3430],
+    autoLoop: true,
+    targetLength: 1500,
+  },
+  {
+    id: 'hoytiainen-rally',
+    name: '❄️ Höytiäisen Jäärata',
+    district: 'Pohjois-Maaseutu • TALVI PRO',
+    subtitle: 'Liukas jäinen metsäerikoiskoe täydessä talvikelissä!',
+    difficulty: 'Talvi Pro • ~2,0 km',
+    surface: 'snow',
+    weather: 'snow',
+    unlockCost: 4200,
+    prizeMult: 2.6,
     center: [-3950, -4550],
     autoLoop: true,
     targetLength: 1900,
@@ -473,10 +517,10 @@ export function buildTrack(world, trackDef) {
     });
   }
 
-  // Generate lush Karelian spruce/pine forest trees lining gravel & countryside rally tracks!
+  // Generate lush Karelian spruce/pine forest trees lining gravel & winter rally tracks!
   const forestTrees = [];
-  const isGravel = trackDef.surface === 'gravel';
-  if (isGravel) {
+  const isWooded = trackDef.surface === 'gravel' || trackDef.surface === 'snow';
+  if (isWooded) {
     for (let i = 0; i < rotatedPoints.length; i += 4) {
       const pt = rotatedPoints[i];
       const nx = -Math.sin(pt.angle);
@@ -495,6 +539,7 @@ export function buildTrack(world, trackDef) {
           h: 6.5 + ((i * 13 + (side > 0 ? 3 : 7)) % 7),
           r: 2.6 + ((i * 5) % 4) * 0.45,
           shade: (i + (side > 0 ? 1 : 0)) % 3,
+          snowy: trackDef.weather === 'snow',
         });
       }
     }
@@ -503,6 +548,7 @@ export function buildTrack(world, trackDef) {
   return {
     def: trackDef,
     surface: trackDef.surface || 'asphalt',
+    weather: trackDef.weather || 'clear',
     points: rotatedPoints,
     totalLength,
     checkpoints,

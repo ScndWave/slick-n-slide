@@ -83,7 +83,7 @@
       "kind": "landmark"
     },
     {
-      "name": "Ilosaari • Kerubi",
+      "name": "Ilosaari • Paviljonki",
       "x": 342.0,
       "y": 222.0,
       "kind": "island"
@@ -101,13 +101,13 @@
       "kind": "river"
     },
     {
-      "name": "Rautatieasema (VR)",
+      "name": "Rautatieasema",
       "x": 646.4,
       "y": 135.9,
       "kind": "station"
     },
     {
-      "name": "Jäähalli (PKS Areena)",
+      "name": "Mehtimäen Jäähalli",
       "x": -1158.0,
       "y": 83.0,
       "kind": "plaza"
@@ -149,13 +149,13 @@
       "kind": "plaza"
     },
     {
-      "name": "Pilkon Citymarket",
+      "name": "Pilkon Ostoskeskus",
       "x": -2935.35,
       "y": -3020.3,
       "kind": "plaza"
     },
     {
-      "name": "ABC Marjala",
+      "name": "Marjalan Asema",
       "x": -4743.69,
       "y": -3923.04,
       "kind": "landmark"

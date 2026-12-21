@@ -12,11 +12,11 @@ import { CONFIG } from './config.js';
 const STUNT_SAVE_KEY = 'slick_joensuu_stunts_v1';
 
 export const REPAIR_STATIONS = [
-  { id: 'pns_keskusta', name: "Pay 'n' Spray Keskusta", kind: 'pns', x: 75, y: -135, radius: 15, repairCost: 40, sprayCost: 100 },
-  { id: 'pns_pilkko', name: "Pay 'n' Spray Pilkko", kind: 'pns', x: -2810, y: -2960, radius: 16, repairCost: 40, sprayCost: 100 },
-  { id: 'rep_mehtimaki', name: 'Mehtimäki Huolto', kind: 'repair', x: -1085, y: 115, radius: 15, repairCost: 35, sprayCost: 0 },
-  { id: 'rep_abc_marjala', name: 'ABC Marjala Huolto', kind: 'repair', x: -4760, y: -3845, radius: 18, repairCost: 35, sprayCost: 0 },
-  { id: 'rep_airport', name: 'Lentoasema EFJO Huolto', kind: 'repair', x: -7610, y: -6415, radius: 18, repairCost: 35, sprayCost: 0 },
+  { id: 'pns_keskusta', name: 'Keskustan Maalaamo', kind: 'pns', x: 75, y: -135, radius: 15, repairCost: 40, sprayCost: 100 },
+  { id: 'pns_pilkko', name: 'Pilkon Maalaamo', kind: 'pns', x: -2810, y: -2960, radius: 16, repairCost: 40, sprayCost: 100 },
+  { id: 'rep_mehtimaki', name: 'Mehtimäen Huolto', kind: 'repair', x: -1085, y: 115, radius: 15, repairCost: 35, sprayCost: 0 },
+  { id: 'rep_abc_marjala', name: 'Marjalan Asema', kind: 'repair', x: -4760, y: -3845, radius: 18, repairCost: 35, sprayCost: 0 },
+  { id: 'rep_airport', name: 'Lentoaseman Huolto', kind: 'repair', x: -7610, y: -6415, radius: 18, repairCost: 35, sprayCost: 0 },
 ];
 
 export const STUNT_RAMPS = [
@@ -27,10 +27,10 @@ export const STUNT_RAMPS = [
   { id: 'r_penttila', name: 'Penttilänrannan loikka', x: 175, y: 765, angle: 2.7 },
   { id: 'r_mehtimaki', name: 'Jäähallin suora', x: -1115, y: 115, angle: -0.25 },
   { id: 'r_tiedepuisto', name: 'Tiedepuiston ramppi', x: -965, y: 310, angle: 1.35 },
-  { id: 'r_pilkko', name: 'Pilkon Citymarketin hyppy', x: -2935, y: -3015, angle: -0.34 },
+  { id: 'r_pilkko', name: 'Pilkon Ostoskeskuksen hyppy', x: -2935, y: -3015, angle: -0.34 },
   { id: 'r_noljakka', name: 'Noljakan vauhtiloikka', x: -2840, y: -1780, angle: -0.6 },
   { id: 'r_marjala', name: 'Marjalan kanavahyppy', x: -5010, y: -3425, angle: -0.4 },
-  { id: 'r_abc', name: 'ABC Marjalan ramppi', x: -4795, y: -3835, angle: 0.3 },
+  { id: 'r_abc', name: 'Marjalan Aseman ramppi', x: -4795, y: -3835, angle: 0.3 },
   { id: 'r_airport', name: 'EFJO Kiitotie-jättiloikka', x: -7470, y: -6675, angle: 0.356 },
 ];
 
@@ -40,9 +40,9 @@ const GIG_DESTINATIONS = [
   { name: 'Mehtimäen Jäähalli', x: -1105, y: 115 },
   { name: 'Joensuun Tiedepuisto', x: -975, y: 315 },
   { name: 'Joensuun Rautatieasema', x: 585, y: 135 },
-  { name: 'Ilosaari • Kerubi', x: 320, y: 135 },
-  { name: 'Pilkon Citymarket', x: -2935, y: -3015 },
-  { name: 'ABC Marjala', x: -4770, y: -3840 },
+  { name: 'Ilosaari • Paviljonki', x: 320, y: 135 },
+  { name: 'Pilkon Ostoskeskus', x: -2935, y: -3015 },
+  { name: 'Marjalan Asema', x: -4770, y: -3840 },
   { name: 'Rantakylä', x: 2760, y: -2110 },
   { name: 'Niinivaara', x: 1580, y: 550 },
   { name: 'Joensuun Lentoasema (EFJO)', x: -7680, y: -6345 },
@@ -169,8 +169,7 @@ export class GTASystem {
           playerCar.hp = playerCar.maxHp;
           playerCar.flatTireTimer = 0;
           if (garage.coins >= 35) {
-            garage.coins -= 35;
-            garage._save();
+            garage.spendCoins ? garage.spendCoins(35, `Hinaus: ${st.name}`) : ((garage.coins -= 35), garage._save());
           }
           this.stationCooldown = 5.0;
           sound.playUpgrade();
@@ -219,8 +218,8 @@ export class GTASystem {
           }
 
           if (garage.coins >= cost) {
-            garage.coins -= cost;
-            garage._save();
+            const label = isWanted ? `🎨 ${st.name} (poliisit karistettu)` : `🔧 Korjaus: ${st.name}`;
+            garage.spendCoins ? garage.spendCoins(cost, label) : ((garage.coins -= cost), garage._save());
           }
 
           playerCar.hp = playerCar.maxHp;
@@ -248,10 +247,10 @@ export class GTASystem {
             this.roadblocks = [];
             onRespray?.();
             sound.playUpgrade();
-            onEvent?.(`🎨 PAY 'N' SPRAY! Uusi maali, 100% kunto & poliisit karistettu (-${cost} €)!`, 0.25);
+            onEvent?.(`🎨 MAALAAMO! 100% kunto & poliisit karistettu (-${cost} €)!`, 0.25);
           } else {
             sound.playUpgrade();
-            onEvent?.(`🔧 ${st.name}: Mini korjattu 100% kuntoon (-${cost} €)!`, 0.15);
+            onEvent?.(`🔧 ${st.name}: Auto korjattu 100% kuntoon (-${cost} €)!`, 0.15);
           }
           break;
         }
@@ -659,7 +658,7 @@ export class GTASystem {
       ctx.lineTo(pR1.x, pR1.y);
       ctx.lineTo(pR0.x, pR0.y);
       ctx.stroke();
-      badge(st.x, st.y, 8.2, isPns ? "🎨 PAY 'N' SPRAY" : '🔧 KORJAUS', col);
+      badge(st.x, st.y, 8.2, isPns ? '🎨 MAALAAMO' : '🔧 HUOLTO', col);
     }
 
     // 2. 12 Arcade 3D Steel-Truss Stunt Ramps (Red/White Solid Back Wall + Animated Launch Chevrons!)

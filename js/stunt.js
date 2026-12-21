@@ -113,7 +113,7 @@ export function drawPilkkoLotGround(ctx) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(255, 237, 213, 0.78)';
-  ctx.fillText('K-CITYMARKET PILKKO • SLADIPARKKI', 0, -hh + 7.5);
+  ctx.fillText('PILKON OSTOSKESKUS • SLADIPARKKI', 0, -hh + 7.5);
 
   ctx.restore();
 }

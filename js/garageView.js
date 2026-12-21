@@ -585,14 +585,14 @@ export class GarageShowroom {
     const totalLv = eng + tir + trb + arm;
     const stageName =
       totalLv === 0
-        ? 'VAKIO MINI'
+        ? 'VAKIO HATCH'
         : totalLv < 5
         ? 'KATUVIRITETTY'
         : totalLv < 10
-        ? 'SPORT COOPER S'
+        ? 'SPORT HATCH S'
         : totalLv < 16
         ? 'JOENSUU RALLY SPEC'
-        : '🔥 JCW PRO MONSTER';
+        : '🔥 PRO RALLY MONSTER';
 
     ctx.save();
     ctx.font = '900 11px -apple-system, BlinkMacSystemFont, sans-serif';

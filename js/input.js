@@ -20,10 +20,13 @@ export class InputController {
 
     // Auto-Gas ON by default for touch play (toggleable to manual gas)
     this.autoGas = this.isTouchDevice;
+    // Touch steering mode: 'buttons' (separate ◀ ▶) | 'slide' (smooth analog thumb slide)
+    this.steerMode = 'buttons';
 
     this.touch = {
       left: false,
       right: false,
+      steerAnalog: 0,
       gas: false,
       brake: false,
       drift: false,
@@ -57,6 +60,22 @@ export class InputController {
     this.autoGas = !this.autoGas;
     this._syncAutoGasUI();
     return this.autoGas;
+  }
+
+  setAutoGas(enabled) {
+    this.autoGas = !!enabled;
+    this._syncAutoGasUI();
+  }
+
+  setSteerMode(mode) {
+    this.steerMode = mode === 'slide' ? 'slide' : 'buttons';
+    this.touch.left = false;
+    this.touch.right = false;
+    this.touch.steerAnalog = 0;
+    const btnWrap = document.getElementById('touchSteerButtons');
+    const slidePad = document.getElementById('touchSlidePad');
+    btnWrap?.classList.toggle('hidden', this.steerMode !== 'buttons');
+    slidePad?.classList.toggle('hidden', this.steerMode !== 'slide');
   }
 
   _syncAutoGasUI() {
@@ -138,6 +157,8 @@ export class InputController {
     const container = document.getElementById('touchControls');
     const leftBtn = document.getElementById('touchLeft');
     const rightBtn = document.getElementById('touchRight');
+    const slidePad = document.getElementById('touchSlidePad');
+    const slideThumb = document.getElementById('touchSlideThumb');
     const gasBtn = document.getElementById('touchGas');
     const driftBtn = document.getElementById('touchDrift');
     const brakeBtn = document.getElementById('touchBrake');
@@ -165,7 +186,7 @@ export class InputController {
 
     // Unified Multi-Touch Evaluator: recomputes ALL held controls fresh from e.touches!
     const evaluateTouches = (touchList) => {
-      const next = { left: false, right: false, gas: false, brake: false, drift: false };
+      const next = { left: false, right: false, steerAnalog: 0, gas: false, brake: false, drift: false };
 
       if (this._mouseHoldProp && next[this._mouseHoldProp] !== undefined) {
         next[this._mouseHoldProp] = true;
@@ -173,13 +194,31 @@ export class InputController {
 
       const lRect = isVisible(leftBtn) ? leftBtn.getBoundingClientRect() : null;
       const rRect = isVisible(rightBtn) ? rightBtn.getBoundingClientRect() : null;
+      const sRect = this.steerMode === 'slide' && isVisible(slidePad) ? slidePad.getBoundingClientRect() : null;
 
       for (let i = 0; i < touchList.length; i++) {
         const t = touchList[i];
         const x = t.clientX;
         const y = t.clientY;
 
-        // 1. Left steering pair (◀ / ▶) — supports crisp tapping AND sliding thumb across the gap!
+        // 1a. Analog Slide Steering Pad (when steerMode === 'slide')
+        if (sRect) {
+          const pad = 22;
+          if (
+            x >= sRect.left - pad &&
+            x <= sRect.right + pad &&
+            y >= sRect.top - pad &&
+            y <= sRect.bottom + pad
+          ) {
+            const cx = (sRect.left + sRect.right) * 0.5;
+            const halfW = Math.max(24, sRect.width * 0.44);
+            const raw = (x - cx) / halfW;
+            next.steerAnalog = Math.max(-1, Math.min(1, Math.abs(raw) < 0.08 ? 0 : raw));
+            continue;
+          }
+        }
+
+        // 1b. Left steering pair (◀ / ▶) — supports crisp tapping AND sliding thumb across the gap!
         if (lRect && rRect) {
           const pad = 18;
           if (
@@ -218,6 +257,12 @@ export class InputController {
           }
         }
         if (bestProp) next[bestProp] = true;
+      }
+
+      this.touch.steerAnalog = next.steerAnalog;
+      if (slideThumb && slidePad) {
+        slidePad.classList.toggle('active', Math.abs(next.steerAnalog) > 0.05);
+        slideThumb.style.transform = `translateX(${Math.round(next.steerAnalog * 42)}px)`;
       }
 
       for (const hb of holdButtons) {
@@ -309,12 +354,15 @@ export class InputController {
     this._mouseHoldProp = null;
     this.touch.left = false;
     this.touch.right = false;
+    this.touch.steerAnalog = 0;
     this.touch.gas = false;
     this.touch.brake = false;
     this.touch.drift = false;
-    for (const id of ['touchLeft', 'touchRight', 'touchGas', 'touchDrift', 'touchBrake']) {
+    for (const id of ['touchLeft', 'touchRight', 'touchGas', 'touchDrift', 'touchBrake', 'touchSlidePad']) {
       document.getElementById(id)?.classList.remove('active');
     }
+    const thumb = document.getElementById('touchSlideThumb');
+    if (thumb) thumb.style.transform = 'translateX(0px)';
   }
 
   getDriveInput(playerIndex = 0) {
@@ -333,10 +381,17 @@ export class InputController {
       const left = kbLeft || this.touch.left;
       const right = kbRight || this.touch.right;
       const drift = kbDrift || this.touch.drift;
+      const digitalSteer = (right ? 1 : 0) - (left ? 1 : 0);
+      const steer =
+        digitalSteer !== 0
+          ? digitalSteer
+          : this.steerMode === 'slide'
+          ? this.touch.steerAnalog
+          : 0;
 
       return {
         throttle: down ? -1 : up ? 1 : 0,
-        steer: (right ? 1 : 0) - (left ? 1 : 0),
+        steer,
         drift,
       };
     }
