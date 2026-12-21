@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v2.2.0',
+  VERSION: 'v2.2.1',
   LAST_CHANGE:
-    '✨ Suuri viimeistelypäivitys: kuntoon laitettu multi-touch-ohjaus, käsijarrumainen nopea käännös, turbo-suhaus & pakoputken pamaukset, värikkäästi verhoillut Joensuun talot, yhtenäinen Moninpeli-valikko & tasapainotettu kolikkotalous!',
+    '🧭 Selkeämpi, päällekkäisyyksistä siivottu HUD & rauhallisempi rytmitys: yksi tapahtuma kerrallaan (katukisa, taksikeikka tai poliisitakaa-ajo) sopivalla tauolla!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,

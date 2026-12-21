@@ -1829,6 +1829,12 @@ class GameApp {
           this.ui.taxiGigDist.textContent = `${distM}m`;
         }
       }
+
+      const hasActiveEvent = stars > 0 || !!this.gta.activeGig || this.streetRace.active;
+      this.ui.hud.classList.toggle('has-event', hasActiveEvent);
+    }
+    if (this.mode !== 'free') {
+      this.ui.hud.classList.remove('has-event');
     }
   }
 
@@ -1958,6 +1964,7 @@ class GameApp {
       );
       if (!isSplit) {
         const prevCoins = this.garage.coins;
+        const busyForGta = this.streetRace.active || this.police.wantedLevel >= 2;
         this.gta.update(
           dt,
           this.playerCar,
@@ -1968,12 +1975,14 @@ class GameApp {
           this.sound,
           (m, s) => this.showToast(m, s, 0),
           onCoinReward,
-          () => this._applyRandomRespray()
+          () => this._applyRandomRespray(),
+          busyForGta
         );
         if (this.garage.coins !== prevCoins) this._syncCoinUI();
       }
       if (!this.net.isActive && this.players.length === 1) {
         try {
+          const busyForRace = !!this.gta.activeGig || this.police.wantedLevel >= 2;
           this.streetRace.update(
             simDt,
             this.playerCar,
@@ -1981,7 +1990,8 @@ class GameApp {
             this.cars,
             this.sound,
             (m, s) => this.showToast(m, s, 0),
-            onCoinReward
+            onCoinReward,
+            busyForRace
           );
         } catch (err) {
           console.error('StreetRace error:', err);

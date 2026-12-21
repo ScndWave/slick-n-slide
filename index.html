@@ -32,13 +32,15 @@
           <span class="pin">📍</span>
           <span id="hudStreet">Joensuu</span>
         </div>
-        <div class="hud-coins-pill" title="Kerätyt kolikot (Autotalliin)">
-          <span>💰</span>
-          <span id="hudCoins" class="mono">0 €</span>
-        </div>
-        <div id="hudHpWrap" class="hud-hp-wrap hidden" title="Auton kunto — korjaa ABC:llä tai Pay 'n' Sprayssä!">
-          <span class="hp-icon">🔧</span>
-          <div class="hp-track"><div id="hudHpFill" class="hp-fill"></div></div>
+        <div class="hud-meta-row">
+          <div class="hud-coins-pill" title="Kerätyt kolikot (Autotalliin)">
+            <span>💰</span>
+            <span id="hudCoins" class="mono">0 €</span>
+          </div>
+          <div id="hudHpWrap" class="hud-hp-wrap hidden" title="Auton kunto — korjaa ABC:llä tai Pay 'n' Sprayssä!">
+            <span class="hp-icon">🔧</span>
+            <div class="hp-track"><div id="hudHpFill" class="hp-fill"></div></div>
+          </div>
         </div>
         <div id="hudDriftBadge" class="drift-badge hidden">
           <span id="hudDriftText">SLADI!</span>
@@ -117,6 +119,7 @@
         </div>
         <div id="netStatusBadge" class="net-status-badge hidden">📡 P2P • 15ms</div>
         <div id="streamBadge" class="stream-badge hidden">📡 Ladataan uutta Joensuun aluetta...</div>
+        <div id="toastBanner" class="toast-banner hidden"></div>
       </div>
 
       <!-- Top Right: Resizable Dynamic Joensuu Minimap + Quick Controls -->
@@ -136,9 +139,8 @@
         </div>
       </div>
 
-      <!-- Center Big Countdown / Alerts -->
+      <!-- Center Big Countdown -->
       <div id="countdownOverlay" class="countdown hidden">3</div>
-      <div id="toastBanner" class="toast-banner hidden"></div>
 
       <!-- Bottom Center: Weapons Bar (1P) -->
       <div id="hudWeapons1P" class="hud-weapons">
@@ -222,7 +224,7 @@
       <div class="menu-card">
         <div class="menu-top-stripe"></div>
         <div class="brand-header">
-          <div class="badge-retro">JOENSUU 3D • <span id="menuVersionBadge">v2.2.0</span></div>
+          <div class="badge-retro">JOENSUU 3D • <span id="menuVersionBadge">v2.2.1</span></div>
           <h1>SLICK <span>'N'</span> SLIDE</h1>
           <p class="subtitle">Kaahaa &amp; sladittele Joensuun kaduilla — Torilta lentoasemalle!</p>
         </div>

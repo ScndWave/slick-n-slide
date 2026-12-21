@@ -93,7 +93,7 @@ export class GTASystem {
   resetSession() {
     this.gigPickup = null;
     this.activeGig = null;
-    this.gigCooldown = 2.0;
+    this.gigCooldown = 12.0;
     this.roadblocks = [];
     this.roadblockCooldown = 4.0;
     this.stationCooldown = 0;
@@ -121,7 +121,19 @@ export class GTASystem {
     return best;
   }
 
-  update(dt, playerCar, world, police, garage, particles, sound, onEvent, onCoinReward, onRespray) {
+  update(
+    dt,
+    playerCar,
+    world,
+    police,
+    garage,
+    particles,
+    sound,
+    onEvent,
+    onCoinReward,
+    onRespray,
+    busyWithOtherEvent = false
+  ) {
     if (!playerCar) return;
 
     if (this.stationCooldown > 0) this.stationCooldown -= dt;
@@ -295,10 +307,14 @@ export class GTASystem {
     }
 
     // -------------------------------------------------------------------------
-    // 4. TIMED TAXI / DELIVERY GIGS (JOENSUUN KEIKAT!)
+    // 4. TIMED TAXI / DELIVERY GIGS (ONE EVENT AT A TIME — PAUSED DURING RACES / CHASES!)
     // -------------------------------------------------------------------------
     if (!this.activeGig) {
-      if (!this.gigPickup) {
+      if (busyWithOtherEvent) {
+        // Never show or trigger a Taxi Gig while in a Street Race or 2★+ Police Chase!
+        this.gigPickup = null;
+        this.gigCooldown = Math.max(this.gigCooldown, 16.0);
+      } else if (!this.gigPickup) {
         this.gigCooldown -= dt;
         if (this.gigCooldown <= 0 && world.roadEdges.length > 0) {
           const edgeIdx = world.getRandomNearbyRoadEdge(playerCar.x, playerCar.y, 120, 380);
@@ -307,15 +323,15 @@ export class GTASystem {
             const pt = e.pts[Math.floor(e.pts.length * 0.5)];
             this.gigPickup = { x: pt[0], y: pt[1], street: e.n || 'Joensuu' };
           } else {
-            this.gigCooldown = 2.0;
+            this.gigCooldown = 4.0;
           }
         }
       } else {
         const dPick = Math.hypot(playerCar.x - this.gigPickup.x, playerCar.y - this.gigPickup.y);
         if (dPick > 650) {
-          // Relocate pickup closer to where player drove
+          // Relocate pickup closer to where player drove after a calm breather
           this.gigPickup = null;
-          this.gigCooldown = 1.5;
+          this.gigCooldown = 6.0;
         } else if (dPick < 15 && !playerCar.hazardState) {
           // Pick up passenger / package -> choose a real Joensuu landmark destination 500–2200m away!
           const cands = GIG_DESTINATIONS.filter((dest) => {
@@ -350,16 +366,16 @@ export class GTASystem {
         const totalPay = this.activeGig.baseReward + timeBonus;
         const destName = this.activeGig.destName;
         this.activeGig = null;
-        this.gigCooldown = 4.0;
+        this.gigCooldown = 22.0 + Math.random() * 12.0;
         this.gigsCompleted++;
         sound.playLapFanfare(true);
         onCoinReward?.(totalPay, playerCar.x, playerCar.y, `🚕 KEIKKA +${totalPay} €`);
         onEvent?.(`🚕 PERILLÄ (${destName})! +${totalPay} € (aikabonus +${timeBonus} €)!`, 0.2);
       } else if (this.activeGig.timer <= 0) {
         this.activeGig = null;
-        this.gigCooldown = 5.0;
+        this.gigCooldown = 20.0 + Math.random() * 10.0;
         sound.playBeep(false);
-        onEvent?.('🚕 Aika loppui! Asiakas nousi kyydistä — hae uusi keikka!', 0.15);
+        onEvent?.('🚕 Aika loppui! Asiakas nousi kyydistä — uusi keikka tulossa hetken kuluttua.', 0.15);
       }
     }
 

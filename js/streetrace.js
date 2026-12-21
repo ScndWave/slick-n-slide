@@ -45,8 +45,8 @@ export class StreetRaceManager {
     this.finish = null;
     this.aiWpIdx = 1;
     this.elapsed = 0;
-    this.cooldown = 14;       // Grace period after session start
-    this.autoTriggerTimer = 26;
+    this.cooldown = 26;       // Calm grace period after session start
+    this.autoTriggerTimer = 48;
     this.wins = 0;
     this.currentTier = RACER_TIERS[0];
     this.rivalTurboTimer = 4.0;
@@ -66,15 +66,21 @@ export class StreetRaceManager {
     this.finish = null;
     this.aiWpIdx = 1;
     this.elapsed = 0;
-    this.cooldown = 14;
-    this.autoTriggerTimer = 24;
+    this.cooldown = 26;
+    this.autoTriggerTimer = 48;
     this.awayTimer = 0;
   }
 
-  update(dt, playerCar, world, allCars, sound, onEvent, onCoinReward = null) {
+  update(dt, playerCar, world, allCars, sound, onEvent, onCoinReward = null, busyWithOtherEvent = false) {
     if (!playerCar || playerCar.hazardState) return;
 
     if (!this.active) {
+      // Strictly one Freemode event at a time: NEVER start a Street Race during a Taxi Gig or Police Chase!
+      if (busyWithOtherEvent) {
+        this.cooldown = Math.max(this.cooldown, 18);
+        return;
+      }
+
       if (this.cooldown > 0) {
         this.cooldown -= dt;
         return;
@@ -309,8 +315,8 @@ export class StreetRaceManager {
     this.challenger = null;
     this.routePts = [];
     this.finish = null;
-    this.cooldown = 22;
-    this.autoTriggerTimer = 30;
+    this.cooldown = 36 + Math.random() * 14;
+    this.autoTriggerTimer = 50 + Math.random() * 18;
 
     if (playerWon) {
       this.wins++;
@@ -339,8 +345,8 @@ export class StreetRaceManager {
     this.challenger = null;
     this.routePts = [];
     this.finish = null;
-    this.cooldown = 18;
-    this.autoTriggerTimer = 28;
+    this.cooldown = 30 + Math.random() * 10;
+    this.autoTriggerTimer = 46 + Math.random() * 16;
     onEvent?.('🏁 Katukisa päättyi — ajoit pois reitiltä.');
   }
 }

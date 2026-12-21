@@ -2204,3 +2204,104 @@ body,
     display: none !important;
   }
 }
+
+
+/* ============================================================================
+   v2.2.1 ZERO-OVERLAP CLEAN HUD & SINGLE-EVENT TOP SLOT
+   ============================================================================ */
+.hud-meta-row {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-meta-row .hud-coins-pill,
+.hud-meta-row .hud-hp-wrap {
+  margin-top: 0;
+}
+
+/* Toast now flows inside .hud-top-center-wrap -> mathematically impossible to overlap HUD banners! */
+.hud-top-center-wrap {
+  max-width: min(92vw, 460px);
+  pointer-events: none;
+}
+
+.hud-top-center-wrap .toast-banner {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  white-space: normal;
+  text-align: center;
+  max-width: min(86vw, 430px);
+  line-height: 1.28;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+/* When an active Freemode event (Race / Taxi / Police) is running, hide static score box so only ONE bar shows! */
+#hud.has-event .hud-top-center {
+  display: none !important;
+}
+
+/* Narrow Portrait Phones: keep top-left, top-right & top-center cleanly separated! */
+@media (max-width: 680px) {
+  .hud-top-left {
+    max-width: 146px;
+    padding: 6px 9px;
+  }
+  .hud-meta-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .hud-top-center-wrap {
+    top: calc(112px + var(--safe-top));
+    max-width: 94vw;
+  }
+  .hud-top-center {
+    padding: 5px 10px;
+  }
+  .hud-top-center-wrap .toast-banner {
+    font-size: 12px;
+    padding: 5px 12px;
+  }
+}
+
+/* Ultra-slim iPhone Landscape: keep top-left compact 2-row corner card so center is 100% clear! */
+@media (max-height: 540px) {
+  .hud-top-left {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    max-width: 172px;
+    padding: 4px 8px;
+  }
+  .hud-top-left .street-tag {
+    display: none;
+  }
+  .hud-meta-row {
+    margin-top: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .hud-coins-pill {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+  .hud-top-center-wrap {
+    top: calc(6px + var(--safe-top));
+    max-width: calc(100vw - 360px);
+    gap: 4px;
+  }
+  .hud-top-center-wrap .toast-banner {
+    font-size: 11px;
+    padding: 4px 10px;
+  }
+  .drift-badge {
+    top: calc(66px + var(--safe-top));
+  }
+}

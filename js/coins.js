@@ -23,15 +23,17 @@ export class CoinManager {
   }
 
   addPopup(x, y, text, color = '#fde047') {
-    if (this.popups.length > 30) this.popups.shift();
+    // Keep floating popups uncluttered (max 4 visible, staggered Z height so text never overlaps!)
+    if (this.popups.length >= 4) this.popups.shift();
+    const zStagger = 2.8 + (this.popups.length % 3) * 1.65;
     this.popups.push({
       x,
       y,
-      z: 2.8,
+      z: zStagger,
       text,
       color,
       life: 0,
-      maxLife: 1.15,
+      maxLife: 1.05,
     });
   }
 
