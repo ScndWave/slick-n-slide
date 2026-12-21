@@ -40,6 +40,7 @@ export function assignSportRacerMeta(car) {
 export class StreetRaceManager {
   constructor() {
     this.active = false;
+    this.pendingInvite = null;
     this.challenger = null;
     this.routePts = [];
     this.finish = null;
@@ -61,6 +62,7 @@ export class StreetRaceManager {
       this.challenger.streetRacing = false;
     }
     this.active = false;
+    this.pendingInvite = null;
     this.challenger = null;
     this.routePts = [];
     this.finish = null;
@@ -71,13 +73,52 @@ export class StreetRaceManager {
     this.awayTimer = 0;
   }
 
+  acceptInvite(playerCar, world, sound, onEvent) {
+    const inv = this.pendingInvite;
+    this.pendingInvite = null;
+    if (!inv || !inv.car || inv.car.hazardState || !playerCar) return false;
+    const started = this._startChallenge(inv.car, playerCar, world, sound, onEvent, inv.tier);
+    if (!started) {
+      this.cooldown = 12;
+      onEvent?.('🏁 Haastaja kääntyi pois — uusi kisa myöhemmin!');
+    }
+    return started;
+  }
+
+  declineInvite(onEvent) {
+    if (!this.pendingInvite) return;
+    this.pendingInvite = null;
+    this.cooldown = 38 + Math.random() * 14;
+    this.autoTriggerTimer = 54 + Math.random() * 18;
+    onEvent?.('🏁 Katukisa hylätty — jatka rauhassa ajoa!');
+  }
+
+  cancelActiveRace(onEvent) {
+    if (!this.active) return;
+    this._cancelRace(onEvent);
+  }
+
   update(dt, playerCar, world, allCars, sound, onEvent, onCoinReward = null, busyWithOtherEvent = false) {
     if (!playerCar || playerCar.hazardState) return;
 
     if (!this.active) {
-      // Strictly one Freemode event at a time: NEVER start a Street Race during a Taxi Gig or Police Chase!
+      // Strictly one Freemode event at a time: NEVER offer a Street Race during a Taxi Gig or ANY Police chase!
       if (busyWithOtherEvent) {
-        this.cooldown = Math.max(this.cooldown, 18);
+        this.pendingInvite = null;
+        this.cooldown = Math.max(this.cooldown, 20);
+        return;
+      }
+
+      // Handle open challenge invite (player can Accept OR Decline — auto-expires gently after 9s!)
+      if (this.pendingInvite) {
+        this.pendingInvite.timer -= dt;
+        const c = this.pendingInvite.car;
+        const tooFar = !c || !allCars.includes(c) || c.hazardState || Math.hypot(c.x - playerCar.x, c.y - playerCar.y) > 260;
+        if (this.pendingInvite.timer <= 0 || tooFar) {
+          this.pendingInvite = null;
+          this.cooldown = 30 + Math.random() * 10;
+          this.autoTriggerTimer = 46 + Math.random() * 14;
+        }
         return;
       }
 
@@ -101,7 +142,7 @@ export class StreetRaceManager {
         }
       }
 
-      // 2. Or periodically challenge from any nearby traffic car while cruising Joensuu!
+      // 2. Or periodically offer a challenge from a nearby traffic car while cruising Joensuu!
       if (!candidate && this.autoTriggerTimer <= 0 && playerCar.speed > 7 && playerCar.onRoad) {
         for (let i = 0; i < allCars.length; i++) {
           const c = allCars[i];
@@ -113,15 +154,12 @@ export class StreetRaceManager {
           }
         }
         if (!candidate) {
-          this.autoTriggerTimer = 8;
+          this.autoTriggerTimer = 10;
         }
       }
 
       if (candidate) {
-        const started = this._startChallenge(candidate, playerCar, world, sound, onEvent);
-        if (!started) {
-          this.cooldown = 6;
-        }
+        this._offerChallenge(candidate, playerCar, sound);
       }
       return;
     }
@@ -158,7 +196,21 @@ export class StreetRaceManager {
     }
   }
 
-  _startChallenge(car, playerCar, world, sound, onEvent) {
+  _offerChallenge(car, playerCar, sound) {
+    if (!car.isSportRacer) assignSportRacerMeta(car);
+    const engLv = playerCar.upgrades?.levels?.engine || 0;
+    const tierIdx = Math.min(2, Math.floor((this.wins + Math.floor(engLv / 2)) / 2) + (Math.random() < 0.35 ? 1 : 0));
+    const tier = RACER_TIERS[Math.min(2, tierIdx)];
+    this.pendingInvite = {
+      car,
+      tier,
+      name: car.name,
+      timer: 9.0,
+    };
+    sound?.playPickup?.();
+  }
+
+  _startChallenge(car, playerCar, world, sound, onEvent, forcedTier = null) {
     if (!world.graphNodes || world.graphNodes.length < 15) return false;
 
     const startNode = world.findNearestGraphNode(car.x, car.y);
@@ -219,7 +271,7 @@ export class StreetRaceManager {
     // Pick a tough rival tier based on player win streak & garage engine upgrades!
     const engLv = playerCar.upgrades?.levels?.engine || 0;
     const tierIdx = Math.min(2, Math.floor((this.wins + Math.floor(engLv / 2)) / 2) + (Math.random() < 0.35 ? 1 : 0));
-    this.currentTier = RACER_TIERS[Math.min(2, tierIdx)];
+    this.currentTier = forcedTier || RACER_TIERS[Math.min(2, tierIdx)];
     this.rivalTurboTimer = 3.2;
 
     car.triggerTurbo(1.4);
@@ -312,6 +364,7 @@ export class StreetRaceManager {
       this.challenger.aiSpeedFactor = 1.0;
     }
     this.active = false;
+    this.pendingInvite = null;
     this.challenger = null;
     this.routePts = [];
     this.finish = null;
@@ -342,6 +395,7 @@ export class StreetRaceManager {
       this.challenger.aiSpeedFactor = 1.0;
     }
     this.active = false;
+    this.pendingInvite = null;
     this.challenger = null;
     this.routePts = [];
     this.finish = null;

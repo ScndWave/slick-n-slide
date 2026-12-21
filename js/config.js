@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v2.2.1',
+  VERSION: 'v2.2.2',
   LAST_CHANGE:
-    '🧭 Selkeämpi, päällekkäisyyksistä siivottu HUD & rauhallisempi rytmitys: yksi tapahtuma kerrallaan (katukisa, taksikeikka tai poliisitakaa-ajo) sopivalla tauolla!',
+    '📱 iPhone-HUDin täysi uudelleenasettelu (0 päällekkäisyyttä!), katukisahaasteen Hyväksy/Kieltäydy-napit & täysi rauha poliisitakaa-ajon aikana (1★+)!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,

@@ -145,6 +145,11 @@ class GameApp {
       wantedStatus: document.getElementById('wantedStatus'),
       bustedWrap: document.getElementById('bustedWrap'),
       bustedFill: document.getElementById('bustedFill'),
+      streetRaceInvite: document.getElementById('streetRaceInvite'),
+      srInviteText: document.getElementById('srInviteText'),
+      btnAcceptRace: document.getElementById('btnAcceptRace'),
+      btnDeclineRace: document.getElementById('btnDeclineRace'),
+      btnCancelRace: document.getElementById('btnCancelRace'),
       streetRaceBar: document.getElementById('streetRaceBar'),
       streetRaceRival: document.getElementById('streetRaceRival'),
       streetRaceDist: document.getElementById('streetRaceDist'),
@@ -659,6 +664,31 @@ class GameApp {
       this.input.touchVisible = !this.input.touchVisible;
       this._syncTouchVisibility();
     });
+
+    // Street Race Challenge Accept / Decline / Cancel controls!
+    this.ui.btnAcceptRace?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.streetRace.acceptInvite(
+        this.playerCar,
+        this.world,
+        this.sound,
+        (m, s) => this.showToast(m, s, 0)
+      );
+      this.ui.streetRaceInvite?.classList.add('hidden');
+      document.activeElement?.blur?.();
+    });
+    this.ui.btnDeclineRace?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.streetRace.declineInvite((m, s) => this.showToast(m, s, 0));
+      this.ui.streetRaceInvite?.classList.add('hidden');
+      document.activeElement?.blur?.();
+    });
+    this.ui.btnCancelRace?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.streetRace.cancelActiveRace((m, s) => this.showToast(m, s, 0));
+      this.ui.streetRaceBar?.classList.add('hidden');
+      document.activeElement?.blur?.();
+    });
     this.ui.btnMute.addEventListener('click', () => {
       this.sound.unlock();
       this.sound.setMuted(!this.sound.muted);
@@ -1110,6 +1140,7 @@ class GameApp {
     this.ui.hud2PWrap.classList.add('hidden');
     this.ui.hudStuntStats.classList.add('hidden');
     this.ui.streetRaceBar?.classList.add('hidden');
+    this.ui.streetRaceInvite?.classList.add('hidden');
     this.ui.hudHpWrap?.classList.add('hidden');
     this.ui.taxiGigBar?.classList.add('hidden');
     this.ui.netStatusBadge?.classList.add('hidden');
@@ -1211,6 +1242,7 @@ class GameApp {
     this.ui.hud.classList.toggle('is-2p', is2P);
     this.ui.hud2PWrap.classList.toggle('hidden', !is2P);
     this.ui.streetRaceBar?.classList.add('hidden');
+    this.ui.streetRaceInvite?.classList.add('hidden');
     this.ui.taxiGigBar?.classList.add('hidden');
     this.ui.hudHpWrap?.classList.toggle('hidden', this.mode !== 'free' || is2P);
     this.ui.netStatusBadge?.classList.toggle('hidden', !isNetMP);
@@ -1830,10 +1862,24 @@ class GameApp {
         }
       }
 
-      const hasActiveEvent = stars > 0 || !!this.gta.activeGig || this.streetRace.active;
+      if (this.ui.streetRaceInvite) {
+        const inv = this.streetRace.pendingInvite;
+        this.ui.streetRaceInvite.classList.toggle('hidden', !inv);
+        if (inv) {
+          const pay = Math.round(inv.tier.reward * this.garage.getEconomyMult());
+          this.ui.srInviteText.textContent = `🏁 ${inv.name} (${inv.tier.stars}) haastaa kisaan • ${pay} € (${Math.ceil(inv.timer)}s)`;
+        }
+      }
+
+      const hasActiveEvent =
+        stars > 0 ||
+        !!this.gta.activeGig ||
+        this.streetRace.active ||
+        !!this.streetRace.pendingInvite;
       this.ui.hud.classList.toggle('has-event', hasActiveEvent);
     }
     if (this.mode !== 'free') {
+      this.ui.streetRaceInvite?.classList.add('hidden');
       this.ui.hud.classList.remove('has-event');
     }
   }
@@ -1964,7 +2010,11 @@ class GameApp {
       );
       if (!isSplit) {
         const prevCoins = this.garage.coins;
-        const busyForGta = this.streetRace.active || this.police.wantedLevel >= 2;
+        // Strict mutual exclusion: NEVER offer Taxi Gigs during Street Race, Race Invite, or ANY Police pursuit (1★+)!
+        const busyForGta =
+          this.streetRace.active ||
+          !!this.streetRace.pendingInvite ||
+          this.police.wantedLevel > 0;
         this.gta.update(
           dt,
           this.playerCar,
@@ -1982,7 +2032,8 @@ class GameApp {
       }
       if (!this.net.isActive && this.players.length === 1) {
         try {
-          const busyForRace = !!this.gta.activeGig || this.police.wantedLevel >= 2;
+          // Strict mutual exclusion: NEVER offer Street Race during a Taxi Gig or ANY Police pursuit (1★+)!
+          const busyForRace = !!this.gta.activeGig || this.police.wantedLevel > 0;
           this.streetRace.update(
             simDt,
             this.playerCar,

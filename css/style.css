@@ -2305,3 +2305,214 @@ body,
     top: calc(66px + var(--safe-top));
   }
 }
+
+
+/* ============================================================================
+   v2.2.2 PIXEL-PRECISE IPHONE PORTRAIT HUD & STREET RACE ACCEPT/DECLINE BAR
+   ============================================================================ */
+.sr-invite-bar {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgba(12, 18, 30, 0.94);
+  border: 1.5px solid rgba(250, 204, 21, 0.85);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.sr-invite-text {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fef08a;
+  text-align: center;
+}
+
+.sr-invite-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sr-inv-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: none;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+
+.sr-inv-btn.accept {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #052e16;
+  box-shadow: 0 3px 12px rgba(34, 197, 94, 0.4);
+}
+
+.sr-inv-btn.decline {
+  background: rgba(239, 68, 68, 0.22);
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.street-race-bar {
+  pointer-events: auto;
+}
+
+.hud-mini-x {
+  margin-left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (pointer: coarse) {
+  #btnTouchToggle {
+    display: none !important;
+  }
+}
+
+/* Portrait iPhone / Mobile (<= 680px wide): ZERO overlaps between top-left, top-right, minimap & center strip! */
+@media (max-width: 680px) {
+  .hud-top-left {
+    top: calc(8px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    width: 152px;
+    max-width: 152px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: 12px;
+  }
+  .speed-row {
+    gap: 4px;
+  }
+  #hudSpeed {
+    font-size: 22px;
+  }
+  .speed-box .unit {
+    font-size: 9px;
+  }
+  .speed-sign {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+    border-width: 2.5px;
+    flex-shrink: 0;
+  }
+  .street-tag {
+    margin-top: 3px;
+    font-size: 10px;
+    max-width: 136px;
+  }
+  .hud-meta-row {
+    margin-top: 4px;
+    gap: 3px;
+  }
+  .hud-coins-pill {
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+
+  .hud-top-right {
+    top: calc(8px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+    gap: 5px;
+  }
+  .hud-actions {
+    gap: 4px;
+  }
+  .hud-actions .icon-btn {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 6px;
+    font-size: 11px;
+    border-radius: 9px;
+  }
+  .minimap-wrap.size-normal {
+    width: 100px;
+    height: 100px;
+    border-radius: 12px;
+  }
+
+  /* Place event / wanted / invite / toast bar CLEANLY below BOTH top-left card AND top-right minimap! */
+  .hud-top-center-wrap {
+    top: calc(150px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    transform: none;
+    max-width: none;
+    width: auto;
+    align-items: center;
+    gap: 5px;
+  }
+  .wanted-bar {
+    padding: 4px 12px;
+    gap: 6px;
+  }
+  .wanted-stars {
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+  .wanted-status {
+    font-size: 9px;
+  }
+}
+
+/* Narrow Portrait iPhone bottom pedals: clean thumb gap between ▶ and JARRU even in Manual Gas mode! */
+@media (max-width: 440px) {
+  .touch-left {
+    left: calc(8px + var(--safe-left));
+    bottom: calc(12px + var(--safe-bottom));
+    gap: 6px;
+  }
+  .steer-btn {
+    width: 60px;
+    height: 66px;
+    font-size: 22px;
+    border-radius: 15px;
+  }
+  .touch-right {
+    right: calc(8px + var(--safe-right));
+    bottom: calc(12px + var(--safe-bottom));
+    gap: 6px;
+  }
+  .touch-pedal-row {
+    gap: 5px;
+  }
+  .brake-btn {
+    width: 54px;
+    height: 66px;
+    font-size: 11px;
+    border-radius: 15px;
+  }
+  .drift-btn {
+    width: 72px;
+    height: 66px;
+    font-size: 13px;
+    border-radius: 15px;
+  }
+  .gas-btn {
+    width: 64px;
+    height: 66px;
+    font-size: 12px;
+    border-radius: 15px;
+  }
+  .weapon-touch {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+}
