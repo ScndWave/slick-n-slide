@@ -21,6 +21,16 @@ function createCamState(defaultZoom) {
   };
 }
 
+const BUILDING_STYLES = [
+  { walls: ['#b44a3e', '#8f362c', '#64241d'], roof: '#39414f', roofIn: '#2c3340', trim: '#e2d5c3', plinth: '#475569', warm: 'rgba(254, 240, 138, 0.78)', cool: 'rgba(186, 230, 253, 0.45)', glass: false },
+  { walls: ['#d4a653', '#b08438', '#7d5c24'], roof: '#7c2d27', roofIn: '#62221d', trim: '#fef3c7', plinth: '#4b5563', warm: 'rgba(253, 230, 138, 0.78)', cool: 'rgba(203, 213, 225, 0.42)', glass: false },
+  { walls: ['#cfd4d0', '#a3aba6', '#727b76'], roof: '#3d4654', roofIn: '#303845', trim: '#f1f5f9', plinth: '#52525b', warm: 'rgba(254, 240, 138, 0.72)', cool: 'rgba(147, 197, 253, 0.48)', glass: false },
+  { walls: ['#64829c', '#4b657d', '#33485c'], roof: '#2e3748', roofIn: '#222a38', trim: '#e2e8f0', plinth: '#3f4857', warm: 'rgba(253, 230, 138, 0.76)', cool: 'rgba(186, 230, 253, 0.46)', glass: false },
+  { walls: ['#c48e70', '#9c6c52', '#6e4936'], roof: '#34544c', roofIn: '#28423b', trim: '#f5e6d3', plinth: '#4b5563', warm: 'rgba(254, 240, 138, 0.75)', cool: 'rgba(165, 243, 252, 0.45)', glass: false },
+  { walls: ['#547b96', '#3d5e75', '#274154'], roof: '#2b3847', roofIn: '#1e293b', trim: '#bae6fd', plinth: '#1e293b', warm: 'rgba(224, 242, 254, 0.68)', cool: 'rgba(56, 189, 248, 0.52)', glass: true },
+  { walls: ['#d6d3cb', '#aba69c', '#7a756c'], roof: '#2f5b4e', roofIn: '#23463c', trim: '#ffffff', plinth: '#57534e', warm: 'rgba(253, 230, 138, 0.74)', cool: 'rgba(186, 230, 253, 0.44)', glass: false },
+];
+
 export class Renderer {
   constructor(canvas, minimapCanvas) {
     this.canvas = canvas;
@@ -1247,10 +1257,19 @@ export class Renderer {
     const zHeight = isChase ? 3.2 + b.h * 3.8 : 2.5 + b.h * 2.5;
     const basePts = new Array(n);
     const roofPts = new Array(n);
+    let rCx = 0, rCy = 0;
     for (let k = 0; k < n; k++) {
       basePts[k] = this._worldToScreen(pts[k][0], pts[k][1], 0, proj);
       roofPts[k] = this._worldToScreen(pts[k][0], pts[k][1], zHeight, proj);
+      rCx += roofPts[k].x;
+      rCy += roofPts[k].y;
     }
+    rCx /= n;
+    rCy /= n;
+
+    // Deterministic Finnish / Joensuu architectural facade style (stable across sector streaming!)
+    const seed = Math.abs(Math.floor(m.cx * 0.17) * 31 + Math.floor(m.cy * 0.17) * 17 + (b.h || 1) * 7);
+    const style = BUILDING_STYLES[seed % BUILDING_STYLES.length];
 
     let alpha = 1.0;
     if (focusScr && sy > focusScr.y - 10 && sy < focusScr.y + 150 && Math.abs(sx - focusScr.x) < 110) {
@@ -1260,6 +1279,7 @@ export class Renderer {
     ctx.save();
     if (alpha < 1.0) ctx.globalAlpha = alpha;
 
+    // Ground drop shadow
     const shOff = (1.8 + b.h * 0.85) * proj.zoom * 0.45;
     ctx.fillStyle = P.buildingShadow;
     ctx.beginPath();
@@ -1268,6 +1288,7 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
 
+    // Facade walls with stone plinth, crisp windows & eave trim
     for (let k = 0; k < n; k++) {
       const next = (k + 1) % n;
       const bA = basePts[k], bB = basePts[next];
@@ -1280,9 +1301,10 @@ export class Renderer {
       const ny = wdx / wlen;
       const sun = nx * -0.7 + ny * -0.7;
 
-      ctx.fillStyle =
-        sun > 0.25 ? P.buildingWallLight : sun > -0.25 ? P.buildingWallMid : P.buildingWallDark;
+      const wallFill =
+        sun > 0.25 ? style.walls[0] : sun > -0.25 ? style.walls[1] : style.walls[2];
 
+      ctx.fillStyle = wallFill;
       ctx.beginPath();
       ctx.moveTo(bA.x, bA.y);
       ctx.lineTo(bB.x, bB.y);
@@ -1291,38 +1313,94 @@ export class Renderer {
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
+      const scrEdgeLen = Math.hypot(bB.x - bA.x, bB.y - bA.y);
 
-      if (isChase && b.h >= 2 && wlen > 4.5) {
-        const scrEdgeLen = Math.hypot(bB.x - bA.x, bB.y - bA.y);
-        if (scrEdgeLen > 18) {
-          const floors = Math.min(5, b.h);
-          ctx.strokeStyle =
-            (m.idx + k) % 3 === 0 ? 'rgba(254, 240, 138, 0.36)' : 'rgba(186, 230, 253, 0.28)';
-          ctx.lineWidth = Math.max(1.2, proj.zoom * 0.22);
-          ctx.setLineDash([Math.max(3, proj.zoom * 0.65), Math.max(3, proj.zoom * 0.55)]);
+      if (isChase && scrEdgeLen > 12) {
+        // 1. Stone foundation plinth / ground-floor band (bottom 20% of wall)
+        const pT = b.h >= 3 ? 0.22 : 0.18;
+        ctx.fillStyle = style.plinth;
+        ctx.beginPath();
+        ctx.moveTo(bA.x, bA.y);
+        ctx.lineTo(bB.x, bB.y);
+        ctx.lineTo(bB.x + (rB.x - bB.x) * pT, bB.y + (rB.y - bB.y) * pT);
+        ctx.lineTo(bA.x + (rA.x - bA.x) * pT, bA.y + (rA.y - bA.y) * pT);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. Crisp window rows (dark casement + warm lit & sky-reflected panes!)
+        if (wlen > 4.0 && scrEdgeLen > 16) {
+          const floors = Math.max(1, Math.min(5, b.h));
+          const dashOn = Math.max(3.2, proj.zoom * (style.glass ? 1.15 : 0.72));
+          const dashOff = Math.max(2.6, proj.zoom * (style.glass ? 0.35 : 0.62));
+          const winThick = Math.max(1.8, Math.min(5.2, proj.zoom * (style.glass ? 0.42 : 0.32)));
+
+          ctx.setLineDash([dashOn, dashOff]);
           for (let fl = 1; fl <= floors; fl++) {
-            const t = fl / (floors + 0.65);
+            const t = pT + (fl / (floors + 0.55)) * (0.92 - pT);
+            const x1 = bA.x + (rA.x - bA.x) * t;
+            const y1 = bA.y + (rA.y - bA.y) * t;
+            const x2 = bB.x + (rB.x - bB.x) * t;
+            const y2 = bB.y + (rB.y - bB.y) * t;
+
+            // Dark recessed window frame
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.lineWidth = winThick + 1.1;
             ctx.beginPath();
-            ctx.moveTo(bA.x + (rA.x - bA.x) * t, bA.y + (rA.y - bA.y) * t);
-            ctx.lineTo(bB.x + (rB.x - bB.x) * t, bB.y + (rB.y - bB.y) * t);
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            // Lit warm apartment glow or cool reflective glass
+            ctx.strokeStyle = (seed + k + fl) % 3 === 0 ? style.warm : style.cool;
+            ctx.lineWidth = winThick * 0.72;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
             ctx.stroke();
           }
           ctx.setLineDash([]);
+
+          // Warm ground-floor shopfront glow on tall city buildings!
+          if (b.h >= 3 && scrEdgeLen > 24 && (seed + k) % 2 === 0) {
+            const st = pT * 0.55;
+            ctx.strokeStyle = 'rgba(254, 243, 199, 0.55)';
+            ctx.lineWidth = Math.max(2.0, proj.zoom * 0.3);
+            ctx.setLineDash([Math.max(5, proj.zoom * 1.4), Math.max(4, proj.zoom * 0.9)]);
+            ctx.beginPath();
+            ctx.moveTo(bA.x + (rA.x - bA.x) * st, bA.y + (rA.y - bA.y) * st);
+            ctx.lineTo(bB.x + (rB.x - bB.x) * st, bB.y + (rB.y - bB.y) * st);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
         }
+
+        // 3. Cornice / eave accent line at roofline
+        ctx.strokeStyle = style.trim;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(rA.x, rA.y);
+        ctx.lineTo(rB.x, rB.y);
+        ctx.stroke();
       }
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.42)';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(bA.x, bA.y);
+      ctx.lineTo(bB.x, bB.y);
+      ctx.lineTo(rB.x, rB.y);
+      ctx.lineTo(rA.x, rA.y);
+      ctx.closePath();
+      ctx.stroke();
     }
 
+    // Dressed Roof (parapet border, recessed roof deck / pitched ridge & rooftop mechanical unit!)
     const roofColor =
       b.t === 'church'
         ? P.buildingChurch
         : b.t === 'landmark'
         ? P.buildingLandmark
-        : m.idx % 3 === 0
-        ? P.buildingRoofAlt
-        : P.buildingRoof;
+        : style.roof;
 
     ctx.beginPath();
     ctx.moveTo(roofPts[0].x, roofPts[0].y);
@@ -1330,9 +1408,49 @@ export class Renderer {
     ctx.closePath();
     ctx.fillStyle = roofColor;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = style.trim;
+    ctx.lineWidth = 1.15;
     ctx.stroke();
+
+    // Inset parapet roof deck or pitched house roof seam!
+    const roofSpan = Math.hypot(roofPts[0].x - rCx, roofPts[0].y - rCy);
+    if (roofSpan > 7) {
+      if (b.h <= 2 && n >= 4) {
+        // Classic Nordic pitched tin/tile roof ridge line + sunlit half-slope!
+        const m0x = (roofPts[0].x + roofPts[1].x) * 0.5;
+        const m0y = (roofPts[0].y + roofPts[1].y) * 0.5;
+        const opp = Math.floor(n * 0.5);
+        const m1x = (roofPts[opp].x + roofPts[(opp + 1) % n].x) * 0.5;
+        const m1y = (roofPts[opp].y + roofPts[(opp + 1) % n].y) * 0.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(m0x, m0y);
+        ctx.lineTo(m1x, m1y);
+        ctx.stroke();
+      } else {
+        // Apartment/commercial recessed gravel roof deck + rooftop vent/penthouse box!
+        ctx.fillStyle = style.roofIn;
+        ctx.beginPath();
+        for (let k = 0; k < n; k++) {
+          const ix = rCx + (roofPts[k].x - rCx) * 0.78;
+          const iy = rCy + (roofPts[k].y - rCy) * 0.78;
+          if (k === 0) ctx.moveTo(ix, iy);
+          else ctx.lineTo(ix, iy);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        if (roofSpan > 14 && (seed % 3 !== 0)) {
+          const boxR = Math.min(7, roofSpan * 0.22);
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+          ctx.lineWidth = 0.9;
+          ctx.fillRect(rCx - boxR, rCy - boxR * 0.7, boxR * 2, boxR * 1.4);
+          ctx.strokeRect(rCx - boxR, rCy - boxR * 0.7, boxR * 2, boxR * 1.4);
+        }
+      }
+    }
 
     ctx.restore();
   }

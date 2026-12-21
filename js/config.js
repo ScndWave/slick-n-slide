@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v2.1.0',
+  VERSION: 'v2.2.0',
   LAST_CHANGE:
-    "🔥 GTA-päivitys: Pay 'n' Spray -maalaamot, Joensuun Taksi-keikat, 3★–5★ poliisien piikkimatot, 12 Stunt-hyppyramppia hidastuksella & auton vahinkomittari + ABC-korjauspisteet!",
+    '✨ Suuri viimeistelypäivitys: kuntoon laitettu multi-touch-ohjaus, käsijarrumainen nopea käännös, turbo-suhaus & pakoputken pamaukset, värikkäästi verhoillut Joensuun talot, yhtenäinen Moninpeli-valikko & tasapainotettu kolikkotalous!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
@@ -31,17 +31,19 @@ export const CONFIG = {
   COAST_DRAG: 0.54,
   OFFROAD_DRAG: 1.9,
 
-  // Steering & angular inertia
-  STEER_RATE: 3.15,
-  DRIFT_STEER_RATE: 3.55,
-  ANG_ACCEL: 14.2,
-  ALIGN_TORQUE: 2.45,
+  // Steering & angular inertia (crisp city turns + playful controlled slides!)
+  STEER_RATE: 3.55,
+  DRIFT_STEER_RATE: 3.85,
+  HANDBRAKE_STEER_MULT: 1.48,
+  ANG_ACCEL: 17.5,
+  ALIGN_TORQUE: 2.55,
 
   // Tire lateral grip
-  GRIP_LATERAL: 7.4,
-  DRIFT_LATERAL: 1.48,
-  DRIFT_ENTRY_LATERAL: 1.08,
-  DRIFT_HOLD_TIME: 0.6,
+  GRIP_LATERAL: 8.6,
+  DRIFT_LATERAL: 1.76,
+  DRIFT_ENTRY_LATERAL: 1.24,
+  HANDBRAKE_LATERAL: 2.15,
+  DRIFT_HOLD_TIME: 0.56,
   DRIFT_SPEED_KEEP: 0.1,
   DRIFT_THRUST_BOOST: 1.18,
   OIL_SLIP_DURATION: 0.55,

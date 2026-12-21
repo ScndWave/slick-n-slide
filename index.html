@@ -220,22 +220,23 @@
     <!-- MAIN MENU OVERLAY -->
     <div id="menuOverlay" class="overlay">
       <div class="menu-card">
+        <div class="menu-top-stripe"></div>
         <div class="brand-header">
-          <div class="badge-retro">JOENSUU 3D • MINI COOPER EDITION • <span id="menuVersionBadge">v2.1.0</span></div>
+          <div class="badge-retro">JOENSUU 3D • <span id="menuVersionBadge">v2.2.0</span></div>
           <h1>SLICK <span>'N'</span> SLIDE</h1>
-          <p class="subtitle">Aja vapaasti Torilta lentoasemalle, kerää kolikoita &amp; viritä Mini Cooperisi Autotallissa!</p>
+          <p class="subtitle">Kaahaa &amp; sladittele Joensuun kaduilla — Torilta lentoasemalle!</p>
         </div>
 
         <div id="walletBar" class="wallet-bar">
           <div class="wallet-balance">
             <span class="wallet-icon">💰</span>
             <div>
-              <div class="wallet-label">KASSA</div>
+              <div class="wallet-label">KASSA • <span id="menuDriverTier">Taso 1 (×1.0)</span></div>
               <div id="menuCoins" class="wallet-amount mono">0 €</div>
             </div>
           </div>
           <button id="btnOpenGarage" class="garage-launch-btn" type="button">
-            <span>🔧 AUTOTALLI &amp; TUUNAUS</span>
+            <span>🔧 AUTOTALLI</span>
             <span id="garageAffordDot" class="afford-dot hidden">!</span>
           </button>
         </div>
@@ -248,68 +249,75 @@
         </div>
 
         <div id="menuContent" class="menu-content hidden">
-          <!-- Player Count Selector (1P / Multi-iPhone Party Room / 2P Same Keyboard) -->
-          <div class="player-toggle-row player-toggle-3">
-            <button id="btn1P" class="player-mode-btn active" data-players="1">👤 1 PELAAJA</button>
-            <button id="btn2PWireless" class="player-mode-btn" data-players="wireless">📱 MONINPELI (2–8 iPhonea)</button>
-            <button id="btn2P" class="player-mode-btn" data-players="2">⌨️ 2P Sama kone</button>
+          <!-- Unified 2-Button Player Selector (Auto-adapts to Mobile vs Desktop!) -->
+          <div class="player-toggle-row player-toggle-2">
+            <button id="btn1P" class="player-mode-btn active" type="button">👤 YKSINPELI</button>
+            <button id="btnMulti" class="player-mode-btn" type="button">👥 MONINPELI</button>
           </div>
 
-          <!-- WIRELESS MULTI-IPHONE PARTY LOBBY (2-8 Players on ONE 4-Digit Room Code!) -->
-          <div id="wirelessLobby" class="wireless-lobby hidden">
-            <div class="wl-head">
-              <div class="wl-title">📱 MONINPELIHUONE (2–8 iPhonea / Macia)</div>
-              <div id="wlStatus" class="wl-status">Luo pelihuone ja jaa 4-numeroinen koodi kaikille!</div>
+          <!-- Unified Multiplayer Container (Mobile -> Party Room directly; Desktop -> Local 2P OR Party Room) -->
+          <div id="multiplayerPanel" class="mp-panel hidden">
+            <div id="mpSubSwitch" class="mp-sub-switch">
+              <button id="btnMpLocal2P" class="mp-sub-btn active" type="button">⌨️ 2P Sama näppäimistö</button>
+              <button id="btnMpOnline" class="mp-sub-btn" type="button">📡 Nettihuone (2–8 laitetta)</button>
             </div>
 
-            <div class="wl-name-row">
-              <label for="wlNameInput" class="wl-box-label">KUSKIN NIMI (VALINNAINEN)</label>
-              <input id="wlNameInput" type="text" maxlength="14" placeholder="esim. Petri" class="wl-input wl-name-input" />
+            <div id="twoPlayerHint" class="two-p-hint hidden">
+              <div><b class="p1-txt">P1 (Vasen):</b> W A S D • Sladi: L-Shift / Space • Öljy: Q • Ohjus: E</div>
+              <div><b class="p2-txt">P2 (Oikea):</b> Nuolet ↑←↓→ • Sladi: R-Shift / - • Öljy: . • Ohjus: Enter</div>
             </div>
 
-            <div class="wl-room-grid">
-              <div class="wl-box">
-                <div class="wl-box-label">1. ISÄNTÄ — LUO HUONE</div>
-                <button id="btnNetHost" class="wl-btn primary">📡 LUO PELIHUONE</button>
-                <div id="wlRoomCodeWrap" class="wl-code-box hidden">
-                  <span>JAA KOODI</span>
-                  <strong id="wlRoomCode">----</strong>
+            <!-- WIRELESS MULTI-DEVICE PARTY LOBBY (2-8 Players on ONE 4-Digit Room Code!) -->
+            <div id="wirelessLobby" class="wireless-lobby hidden">
+              <div class="wl-head">
+                <div class="wl-title">📡 MONINPELIHUONE (2–8 pelaajaa)</div>
+                <div id="wlStatus" class="wl-status">Luo pelihuone ja jaa 4-numeroinen koodi kavereille!</div>
+              </div>
+
+              <div class="wl-name-row">
+                <label for="wlNameInput" class="wl-box-label">KUSKIN NIMI (VALINNAINEN)</label>
+                <input id="wlNameInput" type="text" maxlength="14" placeholder="esim. Petri" class="wl-input wl-name-input" />
+              </div>
+
+              <div class="wl-room-grid">
+                <div class="wl-box">
+                  <div class="wl-box-label">1. ISÄNTÄ — LUO HUONE</div>
+                  <button id="btnNetHost" class="wl-btn primary" type="button">📡 LUO PELIHUONE</button>
+                  <div id="wlRoomCodeWrap" class="wl-code-box hidden">
+                    <span>JAA KOODI</span>
+                    <strong id="wlRoomCode">----</strong>
+                  </div>
+                </div>
+                <div class="wl-box">
+                  <div class="wl-box-label">2. KAVERIT — LIITY KOODILLA</div>
+                  <div class="wl-join-row">
+                    <input id="wlJoinInput" type="text" inputmode="numeric" maxlength="6" placeholder="Koodi esim. 4821" class="wl-input" />
+                    <button id="btnNetJoin" class="wl-btn cyan" type="button">🔗 LIITY</button>
+                  </div>
                 </div>
               </div>
-              <div class="wl-box">
-                <div class="wl-box-label">2. KAVERIT — LIITY KOODILLA</div>
-                <div class="wl-join-row">
-                  <input id="wlJoinInput" type="text" inputmode="numeric" maxlength="6" placeholder="Koodi esim. 4821" class="wl-input" />
-                  <button id="btnNetJoin" class="wl-btn cyan">🔗 LIITY</button>
+
+              <div id="wlRosterWrap" class="wl-roster-wrap hidden">
+                <div class="wl-box-label">PELAAJAT HUONEESSA (<span id="wlPlayerCount">1</span>/8)</div>
+                <div id="wlRoster" class="wl-roster"></div>
+              </div>
+
+              <div class="wl-footer-row">
+                <button id="btnToggleOfflineLan" class="wl-link-btn" type="button">📶 Ilman nettiä (Offline Wi-Fi / AirDrop) ▾</button>
+                <button id="btnNetDisconnect" class="wl-link-btn danger hidden" type="button">✕ Katkaise yhteys</button>
+              </div>
+
+              <div id="wlOfflineBox" class="wl-offline-box hidden">
+                <div class="wl-off-hint">Toimii täysin ilman nettiyhteyttä (esim. iPhonen Oma hotspot)! Kopioi koodi AirDropilla / Viestillä:</div>
+                <div class="wl-off-actions">
+                  <button id="btnOffHost" class="wl-btn small" type="button">1. Luo kutsu (P1)</button>
+                  <button id="btnOffGuest" class="wl-btn small cyan" type="button">2. Vastaa kutsuun (P2)</button>
+                  <button id="btnOffComplete" class="wl-btn small" type="button">3. Hyväksy vastaus (P1)</button>
                 </div>
+                <textarea id="wlOffOut" class="wl-textarea" rows="2" readonly placeholder="Luotu kutsu- tai vastauskoodi ilmestyy tähän (napauta kopioidaksesi)..."></textarea>
+                <textarea id="wlOffIn" class="wl-textarea" rows="2" placeholder="Liitä kaverin lähettämä koodi tähän..."></textarea>
               </div>
             </div>
-
-            <div id="wlRosterWrap" class="wl-roster-wrap hidden">
-              <div class="wl-box-label">PELAAJAT HUONEESSA (<span id="wlPlayerCount">1</span>/8)</div>
-              <div id="wlRoster" class="wl-roster"></div>
-            </div>
-
-            <div class="wl-footer-row">
-              <button id="btnToggleOfflineLan" class="wl-link-btn" type="button">📶 Ilman nettiä (Offline Wi-Fi / AirDrop) ▾</button>
-              <button id="btnNetDisconnect" class="wl-link-btn danger hidden" type="button">✕ Katkaise yhteys</button>
-            </div>
-
-            <div id="wlOfflineBox" class="wl-offline-box hidden">
-              <div class="wl-off-hint">Toimii täysin ilman nettiyhteyttä (esim. iPhonen Oma hotspot)! Kopioi koodi AirDropilla / Viestillä:</div>
-              <div class="wl-off-actions">
-                <button id="btnOffHost" class="wl-btn small">1. Luo kutsu (P1)</button>
-                <button id="btnOffGuest" class="wl-btn small cyan">2. Vastaa kutsuun (P2)</button>
-                <button id="btnOffComplete" class="wl-btn small">3. Hyväksy vastaus (P1)</button>
-              </div>
-              <textarea id="wlOffOut" class="wl-textarea" rows="2" readonly placeholder="Luotu kutsu- tai vastauskoodi ilmestyy tähän (napauta kopioidaksesi)..."></textarea>
-              <textarea id="wlOffIn" class="wl-textarea" rows="2" placeholder="Liitä kaverin lähettämä koodi tähän..."></textarea>
-            </div>
-          </div>
-
-          <div id="twoPlayerHint" class="two-p-hint hidden">
-            <div><b class="p1-txt">P1 (Vasen):</b> W A S D • Sladi: L-Shift / Space • Öljy: Q • Ohjus: E</div>
-            <div><b class="p2-txt">P2 (Oikea):</b> Nuolet ↑←↓→ • Sladi: R-Shift / - • Öljy: . • Ohjus: Enter</div>
           </div>
 
           <!-- Mode Tabs (3 Modes: Vapaa ajo, Kilpa-ajo, Temppurata!) -->
@@ -452,7 +460,7 @@
       <div class="modal-card garage-card">
         <div class="garage-header">
           <div>
-            <div class="badge-retro">MINI COOPER • VIRITYSPAJA</div>
+            <div class="badge-retro" id="garageTierBadge">MINI COOPER • TASO 1 (×1.0)</div>
             <h2>🔧 AUTOTALLI</h2>
           </div>
           <div class="garage-wallet">

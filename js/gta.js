@@ -258,7 +258,7 @@ export class GTASystem {
         if (isFirst) {
           this.completedStunts.add(ramp.id);
           this._saveStunts();
-          const reward = 150 + Math.min(100, Math.round((distM - 22) * 1.5));
+          const reward = 125 + Math.min(75, Math.round((distM - 22) * 1.2));
           onCoinReward?.(reward, playerCar.x, playerCar.y, `🚀 STUNT ${distM}m +${reward} €`);
           sound.playLapFanfare(true);
           onEvent?.(
@@ -266,7 +266,7 @@ export class GTASystem {
             0.35
           );
         } else {
-          const reward = Math.min(55, Math.max(15, Math.round(distM * 0.7)));
+          const reward = Math.min(45, Math.max(12, Math.round(distM * 0.55)));
           onCoinReward?.(reward, playerCar.x, playerCar.y, `🚀 LOIKKA ${distM}m +${reward} €`);
           sound.playCashRegister();
           onEvent?.(`🚀 HYPPY! ${distM} metriä (+${reward} €)!`, 0.2);
@@ -328,7 +328,7 @@ export class GTASystem {
               : GIG_DESTINATIONS[Math.floor(Math.random() * GIG_DESTINATIONS.length)];
           const dist = Math.hypot(dest.x - playerCar.x, dest.y - playerCar.y);
           const timeLimit = Math.max(22, Math.round(dist / 24 + 11));
-          const baseReward = Math.round(65 + dist * 0.055);
+          const baseReward = Math.min(135, Math.round(55 + dist * 0.036));
           this.activeGig = {
             destName: dest.name,
             x: dest.x,
@@ -346,8 +346,8 @@ export class GTASystem {
       this.activeGig.timer -= dt;
       const distDest = Math.hypot(playerCar.x - this.activeGig.x, playerCar.y - this.activeGig.y);
       if (distDest < 22) {
-        const timeBonus = Math.round(this.activeGig.timer * 3.2);
-        const totalPay = this.activeGig.baseReward + Math.max(0, timeBonus);
+        const timeBonus = Math.min(55, Math.max(0, Math.round(this.activeGig.timer * 1.8)));
+        const totalPay = this.activeGig.baseReward + timeBonus;
         const destName = this.activeGig.destName;
         this.activeGig = null;
         this.gigCooldown = 4.0;

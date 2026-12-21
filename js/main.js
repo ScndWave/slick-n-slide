@@ -108,6 +108,8 @@ class GameApp {
       hudStreet: document.getElementById('hudStreet'),
       hudCoins: document.getElementById('hudCoins'),
       menuCoins: document.getElementById('menuCoins'),
+      menuDriverTier: document.getElementById('menuDriverTier'),
+      garageTierBadge: document.getElementById('garageTierBadge'),
       garageAffordDot: document.getElementById('garageAffordDot'),
       garageOverlay: document.getElementById('garageOverlay'),
       garageCoins: document.getElementById('garageCoins'),
@@ -183,8 +185,11 @@ class GameApp {
       loadingText: document.getElementById('loadingText'),
       menuContent: document.getElementById('menuContent'),
       btn1P: document.getElementById('btn1P'),
-      btn2PWireless: document.getElementById('btn2PWireless'),
-      btn2P: document.getElementById('btn2P'),
+      btnMulti: document.getElementById('btnMulti'),
+      multiplayerPanel: document.getElementById('multiplayerPanel'),
+      mpSubSwitch: document.getElementById('mpSubSwitch'),
+      btnMpLocal2P: document.getElementById('btnMpLocal2P'),
+      btnMpOnline: document.getElementById('btnMpOnline'),
       wirelessLobby: document.getElementById('wirelessLobby'),
       wlStatus: document.getElementById('wlStatus'),
       wlNameInput: document.getElementById('wlNameInput'),
@@ -257,24 +262,48 @@ class GameApp {
       }
     });
 
-    // 1P / 2P Wireless iPhone / 2P Same-Device selector
-    const setPlayerMode = (mode) => {
-      this.wirelessMode = mode === 'wireless';
-      this.playerCount = mode === 2 ? 2 : 1;
+    // Unified 2-Button Player Selector: auto-adapts to Mobile (Party Room only) vs Desktop (2P Local or Online)!
+    const isMobileTouch = this.input.isTouchDevice;
+    let desktopMpSub = 'local'; // 'local' | 'online'
+    if (isMobileTouch && this.ui.mpSubSwitch) {
+      this.ui.mpSubSwitch.classList.add('hidden');
+    }
+
+    const applyPlayerSelection = (isMulti) => {
+      const effectiveMode = !isMulti
+        ? '1p'
+        : isMobileTouch || desktopMpSub === 'online'
+        ? 'wireless'
+        : 'local2p';
+
+      this.wirelessMode = effectiveMode === 'wireless';
+      this.playerCount = effectiveMode === 'local2p' ? 2 : 1;
       this.input.setTwoPlayer(this.playerCount === 2);
-      this.ui.btn1P.classList.toggle('active', mode === 1);
-      this.ui.btn2PWireless.classList.toggle('active', mode === 'wireless');
-      this.ui.btn2P.classList.toggle('active', mode === 2);
-      this.ui.wirelessLobby.classList.toggle('hidden', mode !== 'wireless');
-      this.ui.twoPlayerHint.classList.toggle('hidden', mode !== 2);
-      if (mode === 2 && this.mode === 'free') {
+
+      this.ui.btn1P?.classList.toggle('active', !isMulti);
+      this.ui.btnMulti?.classList.toggle('active', isMulti);
+      this.ui.multiplayerPanel?.classList.toggle('hidden', !isMulti);
+      this.ui.btnMpLocal2P?.classList.toggle('active', desktopMpSub === 'local');
+      this.ui.btnMpOnline?.classList.toggle('active', desktopMpSub === 'online');
+      this.ui.wirelessLobby?.classList.toggle('hidden', effectiveMode !== 'wireless');
+      this.ui.twoPlayerHint?.classList.toggle('hidden', effectiveMode !== 'local2p');
+
+      if (effectiveMode === 'local2p' && this.mode === 'free') {
         this._setMode('race');
       }
       this._syncStartButton();
     };
-    this.ui.btn1P.addEventListener('click', () => setPlayerMode(1));
-    this.ui.btn2PWireless.addEventListener('click', () => setPlayerMode('wireless'));
-    this.ui.btn2P.addEventListener('click', () => setPlayerMode(2));
+
+    this.ui.btn1P?.addEventListener('click', () => applyPlayerSelection(false));
+    this.ui.btnMulti?.addEventListener('click', () => applyPlayerSelection(true));
+    this.ui.btnMpLocal2P?.addEventListener('click', () => {
+      desktopMpSub = 'local';
+      applyPlayerSelection(true);
+    });
+    this.ui.btnMpOnline?.addEventListener('click', () => {
+      desktopMpSub = 'online';
+      applyPlayerSelection(true);
+    });
 
     // Multi-iPhone WebRTC Party Room Lobby Controls (2-8 Players!)
     this.net.onStatus = (text, isConnected, isErr) => {
@@ -585,11 +614,14 @@ class GameApp {
     this.canvas.addEventListener(
       'touchstart',
       (e) => {
-        if (e.touches.length === 2) {
+        // ONLY pinch-zoom when BOTH fingers are directly on the canvas (never when holding steer + gas buttons!)
+        if (e.target === this.canvas && e.targetTouches.length === 2) {
           pinchStartDist = Math.hypot(
-            e.touches[0].clientX - e.touches[1].clientX,
-            e.touches[0].clientY - e.touches[1].clientY
+            e.targetTouches[0].clientX - e.targetTouches[1].clientX,
+            e.targetTouches[0].clientY - e.targetTouches[1].clientY
           );
+        } else {
+          pinchStartDist = 0;
         }
       },
       { passive: true }
@@ -597,12 +629,17 @@ class GameApp {
     this.canvas.addEventListener(
       'touchmove',
       (e) => {
-        if (e.touches.length === 2 && pinchStartDist > 0 && (this.state === 'playing' || this.state === 'countdown')) {
+        if (
+          e.target === this.canvas &&
+          e.targetTouches.length === 2 &&
+          pinchStartDist > 0 &&
+          (this.state === 'playing' || this.state === 'countdown')
+        ) {
           const dist = Math.hypot(
-            e.touches[0].clientX - e.touches[1].clientX,
-            e.touches[0].clientY - e.touches[1].clientY
+            e.targetTouches[0].clientX - e.targetTouches[1].clientX,
+            e.targetTouches[0].clientY - e.targetTouches[1].clientY
           );
-          if (Math.abs(dist - pinchStartDist) > 48) {
+          if (Math.abs(dist - pinchStartDist) > 52) {
             const z = dist < pinchStartDist ? this.renderer.zoomOut() : this.renderer.zoomIn();
             this.showToast(`🔍 Näkymä: ${z.label}`);
             pinchStartDist = dist;
@@ -614,7 +651,7 @@ class GameApp {
     this.canvas.addEventListener(
       'touchend',
       (e) => {
-        if (e.touches.length < 2) pinchStartDist = 0;
+        if (e.targetTouches.length < 2) pinchStartDist = 0;
       },
       { passive: true }
     );
@@ -761,9 +798,16 @@ class GameApp {
 
   _syncCoinUI() {
     const txt = formatCoins(this.garage.coins);
+    const tier = this.garage.getDriverTier();
     if (this.ui.menuCoins) this.ui.menuCoins.textContent = txt;
     if (this.ui.hudCoins) this.ui.hudCoins.textContent = txt;
     if (this.ui.garageCoins) this.ui.garageCoins.textContent = txt;
+    if (this.ui.menuDriverTier) {
+      this.ui.menuDriverTier.textContent = `Taso ${tier.tier} (×${tier.mult.toFixed(2)})`;
+    }
+    if (this.ui.garageTierBadge) {
+      this.ui.garageTierBadge.textContent = `MINI COOPER • TASO ${tier.tier} ${tier.name.toUpperCase()} (×${tier.mult.toFixed(2)})`;
+    }
     if (this.ui.garageAffordDot) {
       this.ui.garageAffordDot.classList.toggle('hidden', !this.garage.canAffordAny());
     }
@@ -790,14 +834,16 @@ class GameApp {
 
   _renderMissions() {
     if (!this.ui.missionsStrip) return;
+    const mult = this.garage.getEconomyMult();
     this.ui.missionsStrip.innerHTML = this.missions.active
       .map((m) => {
         const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+        const scaledReward = Math.round(m.reward * mult);
         return `
           <div class="mission-chip">
             <div class="mission-top">
               <span>🎯 ${m.label}</span>
-              <span class="mission-reward">+${m.reward} €</span>
+              <span class="mission-reward">+${scaledReward} €</span>
             </div>
             <div class="mission-bar-bg"><div class="mission-bar-fill" style="width:${pct}%"></div></div>
             <div class="mission-prog">${m.progress} / ${m.target}</div>
@@ -810,12 +856,14 @@ class GameApp {
   _recordMission(event, value = 1) {
     const done = this.missions.record(event, value);
     if (!done.length) return;
+    const mult = this.garage.getEconomyMult();
     for (const m of done) {
-      this.garage.addCoins(m.reward);
+      const pay = Math.round(m.reward * mult);
+      this.garage.addCoins(pay);
       this.sound.playLapFanfare(true);
-      this.showToast(`🎯 HAASTE SUORITETTU: ${m.label} (+${formatCoins(m.reward)})!`, 0.2);
+      this.showToast(`🎯 HAASTE SUORITETTU: ${m.label} (+${formatCoins(pay)})!`, 0.2);
       if (this.playerCar) {
-        this.coins.addPopup(this.playerCar.x, this.playerCar.y, `🎯 +${m.reward} €`, '#4ade80');
+        this.coins.addPopup(this.playerCar.x, this.playerCar.y, `🎯 +${pay} €`, '#4ade80');
       }
     }
     this._syncCoinUI();
@@ -1010,11 +1058,13 @@ class GameApp {
   }
 
   _rewardCoins(amount, x, y, popupText = null, isStreetWin = false) {
-    const gained = this.garage.addCoins(amount);
+    const scaled = Math.round(amount * this.garage.getEconomyMult());
+    const gained = this.garage.addCoins(scaled);
     if (gained <= 0) return;
     this._syncCoinUI();
     if (isFinite(x) && isFinite(y)) {
-      this.coins.addPopup(x, y, popupText || `+${gained} €`, '#4ade80');
+      const label = popupText ? popupText.replace(/\+\d+\s*€/, `+${gained} €`) : `+${gained} €`;
+      this.coins.addPopup(x, y, label, '#4ade80');
     }
     if (isStreetWin) this._recordMission('street_win', 1);
     else if (popupText && popupText.includes('POLIISIPAKO')) this._recordMission('police_escape', 1);
@@ -1022,7 +1072,7 @@ class GameApp {
 
   _handleDriftBank(score, x, y, mult = 1) {
     const stats = this.garage.getCarStats();
-    const earned = Math.max(4, Math.round(score * 0.035 * stats.driftCoinMult));
+    const earned = Math.min(180, Math.max(4, Math.round(score * 0.03 * stats.driftCoinMult * stats.economyMult)));
     this.garage.addCoins(earned);
     this._syncCoinUI();
     this.sound.playCashRegister();
@@ -1117,6 +1167,8 @@ class GameApp {
   }
 
   async _startSessionInner() {
+    document.activeElement?.blur?.();
+    this.input.resetTouch();
     this.ui.menuOverlay.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
@@ -1566,7 +1618,8 @@ class GameApp {
     this.ui.finishBadge.textContent = this.activeTrack.def.name.toUpperCase();
 
     const playerPos = standings.indexOf(this.playerCar) + 1;
-    const podiumReward = playerPos === 1 ? 180 : playerPos === 2 ? 95 : playerPos === 3 ? 50 : 20;
+    const basePodium = playerPos === 1 ? 170 : playerPos === 2 ? 95 : playerPos === 3 ? 55 : 25;
+    const podiumReward = Math.round(basePodium * this.garage.getEconomyMult());
     this.garage.addCoins(podiumReward);
     this._syncCoinUI();
 
@@ -1602,11 +1655,12 @@ class GameApp {
     this.sound.silenceContinuous();
     this._syncTouchVisibility();
 
-    const medalReward = summary.medal.includes('KULTA')
-      ? 160
+    const baseMedal = summary.medal.includes('KULTA')
+      ? 150
       : summary.medal.includes('HOPEA')
       ? 85
       : 40;
+    const medalReward = Math.round(baseMedal * this.garage.getEconomyMult());
     this.garage.addCoins(medalReward);
     this._syncCoinUI();
 
@@ -1965,7 +2019,7 @@ class GameApp {
             if (nowT - lastT > 3.5) {
               this.nearMissCooldowns.set(other.id, nowT);
               p.boostCombo(90);
-              const bonus = 8;
+              const bonus = Math.round((6 + Math.min(4, p.comboMult)) * this.garage.getEconomyMult());
               this.garage.addCoins(bonus);
               this._syncCoinUI();
               this.sound.playCoin(Math.min(7, p.comboMult + 2));
@@ -2055,15 +2109,23 @@ class GameApp {
 
     this.particles.update(simDt);
 
-    // Engine/drift audio driven by fastest/drifting human player
+    // Engine/drift/turbo/gearbox audio driven by active player(s)
     const maxSpeedRatio = Math.max(...this.players.map((pl) => pl.speed / CONFIG.MAX_SPEED));
     const maxDrift = Math.max(...this.players.map((pl) => pl.driftAmount));
+    const anyThrottle = this.players.some((pl) => pl.input.throttle > 0.1);
+    const anyTurbo = this.players.some((pl) => pl.turboTimer > 0);
     this.sound.updateDriving(
       maxSpeedRatio,
       maxDrift,
       true,
       this.mode === 'free' ? this.police.sirenProximity : 0,
-      dt
+      dt,
+      {
+        throttleOn: anyThrottle,
+        turboOn: anyTurbo,
+        engineLv: this.garage.getLevel('engine'),
+        turboLv: this.garage.getLevel('turbo'),
+      }
     );
 
     for (let i = 0; i < this.players.length; i++) {

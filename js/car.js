@@ -339,9 +339,11 @@ export class Car {
       let vLat = -this.vx * sin0 + this.vy * cos0;
       const speedNow = Math.hypot(this.vx, this.vy);
 
+      const isHandbrakeTurn =
+        !isTraffic && throttle < -0.1 && speedNow > 5.0 && vFwd > -1.5 && Math.abs(steer) > 0.15;
       const absSlip = Math.abs(vLat);
-      if (drift && speedNow > 8) {
-        this.driftHoldTimer = CONFIG.DRIFT_HOLD_TIME;
+      if ((drift || isHandbrakeTurn) && speedNow > 8) {
+        this.driftHoldTimer = isHandbrakeTurn ? Math.max(this.driftHoldTimer, 0.34) : CONFIG.DRIFT_HOLD_TIME;
       } else if (this.driftHoldTimer > 0) {
         if (throttle > 0.2 && absSlip > 3.2 && speedNow > 10) {
           this.driftHoldTimer = Math.max(this.driftHoldTimer - dt * 0.42, 0.22);
@@ -351,13 +353,16 @@ export class Car {
       }
 
       const activeDrift =
-        !isTraffic && (drift || this.driftHoldTimer > 0 || (absSlip > 5.0 && speedNow > 13));
+        !isTraffic && (drift || isHandbrakeTurn || this.driftHoldTimer > 0 || (absSlip > 5.0 && speedNow > 13));
 
-      const speedFactor = Math.min(1, speedNow / 6.0);
-      const reverseSign = vFwd >= -0.8 ? 1 : -1;
-      const maxSteerRate = activeDrift
+      const speedFactor = Math.min(1, speedNow / 5.2);
+      const reverseSign = isHandbrakeTurn ? 1 : vFwd >= -0.8 ? 1 : -1;
+      const baseSteerRate = activeDrift
         ? CONFIG.DRIFT_STEER_RATE * (u ? u.driftSteerMult : 1.0)
-        : CONFIG.STEER_RATE;
+        : CONFIG.STEER_RATE * (u ? 1 + (u.levels?.tires || 0) * 0.03 : 1.0);
+      const maxSteerRate = isHandbrakeTurn
+        ? baseSteerRate * (CONFIG.HANDBRAKE_STEER_MULT || 1.48)
+        : baseSteerRate;
 
       let velSlip = 0;
       if (speedNow > 3.5) {
@@ -371,16 +376,16 @@ export class Car {
         this.angle += this.angVel * dt;
       } else {
         let targetAngVel = steer * maxSteerRate * speedFactor * reverseSign;
-        const alignStrength = drift ? 0.55 : activeDrift ? 1.35 : CONFIG.ALIGN_TORQUE;
+        const alignStrength = isHandbrakeTurn ? 0.22 : drift ? 0.58 : activeDrift ? 1.45 : CONFIG.ALIGN_TORQUE;
         const clampedSlip = Math.max(-1.05, Math.min(1.05, velSlip));
         const alignPull = clampedSlip * alignStrength * speedFactor;
 
-        if (activeDrift && Math.abs(velSlip) > 0.85 && Math.sign(steer) === -Math.sign(velSlip)) {
-          targetAngVel *= 0.35;
+        if (activeDrift && !isHandbrakeTurn && Math.abs(velSlip) > 0.88 && Math.sign(steer) === -Math.sign(velSlip)) {
+          targetAngVel *= 0.42;
         }
 
         const desiredAngVel = targetAngVel + alignPull;
-        const blend = Math.min(1, CONFIG.ANG_ACCEL * dt);
+        const blend = Math.min(1, (isHandbrakeTurn ? CONFIG.ANG_ACCEL * 1.45 : CONFIG.ANG_ACCEL) * dt);
         this.angVel += (desiredAngVel - this.angVel) * blend;
         this.angle += this.angVel * dt;
       }
@@ -404,8 +409,14 @@ export class Car {
         if (vFwd < -1) vFwd += CONFIG.BRAKE_DECEL * dt;
         else vFwd += throttle * accel * dt;
       } else if (throttle < 0) {
-        if (vFwd > 1) vFwd -= CONFIG.BRAKE_DECEL * dt;
-        else vFwd += throttle * (accel * 0.65) * dt;
+        if (isHandbrakeTurn) {
+          // Handbrake-style rear-lock: scrubs forward speed cleanly without ever reversing mid-hairpin!
+          if (vFwd > 2.0) vFwd = Math.max(2.0, vFwd - CONFIG.BRAKE_DECEL * 0.65 * dt);
+        } else if (vFwd > 1) {
+          vFwd -= CONFIG.BRAKE_DECEL * dt;
+        } else {
+          vFwd += throttle * (accel * 0.65) * dt;
+        }
       }
 
       if (this.turboTimer > 0 && !isTraffic) {
@@ -414,7 +425,7 @@ export class Car {
 
       const baseDrag = this.onRoad ? CONFIG.COAST_DRAG : CONFIG.OFFROAD_DRAG;
       const keepSpeed = Math.max(0.02, CONFIG.DRIFT_SPEED_KEEP - (u ? u.driftKeepBonus : 0));
-      const driftDrag = drift && throttle <= 0 ? 0.8 : drift ? keepSpeed : 0;
+      const driftDrag = drift && throttle <= 0 ? 0.85 : drift ? keepSpeed : 0;
       vFwd *= Math.max(0, 1 - (baseDrag + driftDrag) * dt);
 
       if (vFwd > maxSpd) {
@@ -426,16 +437,26 @@ export class Car {
       let latGrip = CONFIG.GRIP_LATERAL;
       if (isOilSlip) {
         latGrip = 0.75;
+      } else if (isHandbrakeTurn) {
+        latGrip = CONFIG.HANDBRAKE_LATERAL || 2.15;
       } else if (drift && speedNow > 6.5) {
         latGrip = CONFIG.DRIFT_ENTRY_LATERAL;
       } else if (activeDrift) {
         latGrip = CONFIG.DRIFT_LATERAL;
-      } else if (Math.abs(steer) > 0.6 && speedNow > 18 && !isTraffic) {
-        latGrip = CONFIG.GRIP_LATERAL * 0.5;
+      } else if (Math.abs(steer) > 0.6 && speedNow > 22 && !isTraffic) {
+        // Keep tight, predictable cornering bite in normal turns (much less understeer!)
+        latGrip = CONFIG.GRIP_LATERAL * 0.78;
       }
-      if (!this.onRoad) latGrip *= 0.62;
+      if (!this.onRoad) latGrip *= 0.65;
 
       vLat *= Math.max(0, 1 - latGrip * dt);
+
+      // Subtle inner-arc carving assist during drift when steering into the corner so slides stay tight & controllable!
+      if (activeDrift && Math.abs(steer) > 0.2 && vFwd > 8) {
+        const carve = Math.min(0.22, 0.14 * dt * 60 * 0.016);
+        vFwd += Math.abs(vLat) * carve * 0.25;
+        vLat *= 1 - carve * 0.28;
+      }
 
       this.vx = vFwd * cos - vLat * sin;
       this.vy = vFwd * sin + vLat * cos;
@@ -448,6 +469,13 @@ export class Car {
         if (this.wasDrifting && this.driftDuration > chargeNeed && this.role === 'player' && !isOilSlip) {
           const dur = Math.min(0.85, 0.32 + this.driftDuration * 0.13) * (u ? u.turboDurMult : 1.0);
           this.triggerTurbo(dur);
+          sound?.playTurboBoost?.();
+          if (particles) {
+            const ex = this.x - cos * (CONFIG.CAR_LENGTH * 0.54);
+            const ey = this.y - sin * (CONFIG.CAR_LENGTH * 0.54);
+            particles.spawnFlame(ex, ey, -cos * 14, -sin * 14);
+            particles.spawnFlame(ex, ey, -cos * 10, -sin * 10);
+          }
         }
         this.wasDrifting = false;
         this.driftDuration = 0;

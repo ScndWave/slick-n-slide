@@ -4,9 +4,10 @@
  * - Desktop 2P Split-Screen:
  *     P1 (Left):  W A S D, Drift = Left Shift / Space, Oil = Q, Missile = E
  *     P2 (Right): Arrows,  Drift = Right Shift / -,    Oil = . / , , Missile = Enter / Ö
- * - Mobile / iPhone Multi-Touch (native Touch Events, zero dropped touches!):
- *     - Auto-Gas ON by default on touch screens (toggleable) so right thumb focuses cleanly on SLADI & JARRU!
- *     - Left steering pad supports BOTH tapping left/right AND smooth thumb-slide analog steering!
+ * - Mobile / iPhone Multi-Touch (Global Active-Touch Hit-Test Engine!):
+ *     Recomputes ALL held buttons fresh from e.touches on every touchstart/touchmove/touchend/touchcancel
+ *     with generous hitboxes & smooth thumb slide-across between ◀ and ▶ — NEVER drops or jams simultaneous
+ *     steering + gas/drift/brake!
  */
 export class InputController {
   constructor() {
@@ -17,7 +18,7 @@ export class InputController {
       'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.touchVisible = this.isTouchDevice;
 
-    // Auto-Gas ON by default for touch play (makes 1-thumb drifting on iPhone effortless!)
+    // Auto-Gas ON by default for touch play (toggleable to manual gas)
     this.autoGas = this.isTouchDevice;
 
     this.touch = {
@@ -27,6 +28,7 @@ export class InputController {
       brake: false,
       drift: false,
     };
+    this._mouseHoldProp = null;
 
     this.p1Actions = { oil: false, missile: false };
     this.p2Actions = { oil: false, missile: false };
@@ -67,10 +69,18 @@ export class InputController {
     if (gasBtn) {
       gasBtn.classList.toggle('hidden', this.autoGas);
     }
+    if (this.autoGas) {
+      this.touch.gas = false;
+      gasBtn?.classList.remove('active');
+    }
   }
 
   _bindKeyboard() {
     window.addEventListener('keydown', (e) => {
+      // Ignore keyboard driving while typing in an input/textarea (e.g., multiplayer room code or name)
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
       const code = e.code;
       if (
         ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(code)
@@ -113,11 +123,19 @@ export class InputController {
       this.keys.clear();
       this.resetTouch();
     });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.keys.clear();
+        this.resetTouch();
+      }
+    });
   }
 
   _bindTouchControls() {
     this._syncAutoGasUI();
 
+    const container = document.getElementById('touchControls');
     const leftBtn = document.getElementById('touchLeft');
     const rightBtn = document.getElementById('touchRight');
     const gasBtn = document.getElementById('touchGas');
@@ -127,68 +145,152 @@ export class InputController {
     const missileBtn = document.getElementById('touchMissile');
     const autoGasBtn = document.getElementById('touchAutoGas');
 
-    if (autoGasBtn) {
-      autoGasBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.toggleAutoGas();
-      });
-    }
+    // Prevent iOS Safari 2-finger gesture/pinch from cancelling active multi-touch controls!
+    const blockGesture = (e) => {
+      if (this.touchVisible) e.preventDefault();
+    };
+    document.addEventListener('gesturestart', blockGesture, { passive: false });
+    document.addEventListener('gesturechange', blockGesture, { passive: false });
+    document.addEventListener('gestureend', blockGesture, { passive: false });
 
-    // Rock-solid native multi-touch hold buttons (never drop simultaneous steer + drift + weapons!)
-    const bindHoldBtn = (el, prop) => {
-      if (!el) return;
-      const activeIds = new Set();
-      const sync = () => {
-        const on = activeIds.size > 0;
-        this.touch[prop] = on;
-        el.classList.toggle('active', on);
-      };
-      el.addEventListener(
-        'touchstart',
-        (e) => {
-          e.preventDefault();
-          for (let i = 0; i < e.changedTouches.length; i++) {
-            activeIds.add(e.changedTouches[i].identifier);
+    const holdButtons = [
+      { el: leftBtn, prop: 'left', pad: 16 },
+      { el: rightBtn, prop: 'right', pad: 16 },
+      { el: gasBtn, prop: 'gas', pad: 14 },
+      { el: driftBtn, prop: 'drift', pad: 14 },
+      { el: brakeBtn, prop: 'brake', pad: 14 },
+    ];
+
+    const isVisible = (el) => el && !el.classList.contains('hidden') && el.offsetWidth > 0;
+
+    // Unified Multi-Touch Evaluator: recomputes ALL held controls fresh from e.touches!
+    const evaluateTouches = (touchList) => {
+      const next = { left: false, right: false, gas: false, brake: false, drift: false };
+
+      if (this._mouseHoldProp && next[this._mouseHoldProp] !== undefined) {
+        next[this._mouseHoldProp] = true;
+      }
+
+      const lRect = isVisible(leftBtn) ? leftBtn.getBoundingClientRect() : null;
+      const rRect = isVisible(rightBtn) ? rightBtn.getBoundingClientRect() : null;
+
+      for (let i = 0; i < touchList.length; i++) {
+        const t = touchList[i];
+        const x = t.clientX;
+        const y = t.clientY;
+
+        // 1. Left steering pair (◀ / ▶) — supports crisp tapping AND sliding thumb across the gap!
+        if (lRect && rRect) {
+          const pad = 18;
+          if (
+            x >= lRect.left - pad &&
+            x <= rRect.right + pad &&
+            y >= Math.min(lRect.top, rRect.top) - pad &&
+            y <= Math.max(lRect.bottom, rRect.bottom) + pad
+          ) {
+            const splitX = (lRect.right + rRect.left) * 0.5;
+            if (x < splitX) next.left = true;
+            else next.right = true;
+            continue;
           }
-          sync();
-        },
-        { passive: false }
-      );
-      const onEnd = (e) => {
-        e.preventDefault();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          activeIds.delete(e.changedTouches[i].identifier);
         }
-        sync();
-      };
-      el.addEventListener('touchend', onEnd, { passive: false });
-      el.addEventListener('touchcancel', onEnd, { passive: false });
 
-      // Mouse fallback for desktop testing
-      el.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        activeIds.add('mouse');
-        sync();
-      });
-      window.addEventListener('mouseup', () => {
-        if (activeIds.has('mouse')) {
-          activeIds.delete('mouse');
-          sync();
+        // 2. Right-side pedals (JARRU / SLADI / KAASU) — generous hitboxes, pick nearest if overlapping!
+        let bestProp = null;
+        let bestDist = Infinity;
+        for (let b = 2; b < holdButtons.length; b++) {
+          const hb = holdButtons[b];
+          if (!isVisible(hb.el)) continue;
+          const rect = hb.el.getBoundingClientRect();
+          if (
+            x >= rect.left - hb.pad &&
+            x <= rect.right + hb.pad &&
+            y >= rect.top - hb.pad &&
+            y <= rect.bottom + hb.pad
+          ) {
+            const cx = (rect.left + rect.right) * 0.5;
+            const cy = (rect.top + rect.bottom) * 0.5;
+            const d = Math.hypot(x - cx, y - cy);
+            if (d < bestDist) {
+              bestDist = d;
+              bestProp = hb.prop;
+            }
+          }
         }
-      });
+        if (bestProp) next[bestProp] = true;
+      }
+
+      for (const hb of holdButtons) {
+        this.touch[hb.prop] = next[hb.prop];
+        if (hb.el) hb.el.classList.toggle('active', next[hb.prop]);
+      }
     };
 
-    bindHoldBtn(leftBtn, 'left');
-    bindHoldBtn(rightBtn, 'right');
-    bindHoldBtn(gasBtn, 'gas');
-    bindHoldBtn(driftBtn, 'drift');
-    bindHoldBtn(brakeBtn, 'brake');
+    // Debounced auto-gas toggle works immediately even while holding steering with the other thumb!
+    let lastAutoToggle = 0;
+    const handleAutoToggle = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const now = performance.now();
+      if (now - lastAutoToggle < 240) return;
+      lastAutoToggle = now;
+      this.toggleAutoGas();
+    };
+    if (autoGasBtn) {
+      autoGasBtn.addEventListener('touchstart', handleAutoToggle, { passive: false });
+      autoGasBtn.addEventListener('click', handleAutoToggle);
+    }
+
+    // Bind unified multi-touch listeners on touchControls + global touchend/touchcancel safety net!
+    if (container) {
+      const onTouchUpdate = (e) => {
+        if (!this.touchVisible || container.classList.contains('hidden')) return;
+        // Let auto-gas pill handle its own tap without blocking simultaneous fingers
+        if (e.target !== autoGasBtn) {
+          e.preventDefault();
+        }
+        evaluateTouches(e.touches);
+      };
+      container.addEventListener('touchstart', onTouchUpdate, { passive: false });
+      container.addEventListener('touchmove', onTouchUpdate, { passive: false });
+      container.addEventListener('touchend', onTouchUpdate, { passive: false });
+      container.addEventListener('touchcancel', onTouchUpdate, { passive: false });
+    }
+
+    // Global safety net: if a finger started on a button, drifted onto the canvas, and lifted -> ALWAYS sync!
+    const onGlobalTouchSync = (e) => {
+      if (!this.touchVisible || !container || container.classList.contains('hidden')) return;
+      evaluateTouches(e.touches);
+    };
+    window.addEventListener('touchend', onGlobalTouchSync, { passive: true });
+    window.addEventListener('touchcancel', onGlobalTouchSync, { passive: true });
+    window.addEventListener('touchmove', onGlobalTouchSync, { passive: true });
+
+    // Desktop mouse fallback for testing touch buttons in browser
+    for (const hb of holdButtons) {
+      if (!hb.el) continue;
+      hb.el.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        this._mouseHoldProp = hb.prop;
+        evaluateTouches([]);
+      });
+    }
+    window.addEventListener('mouseup', () => {
+      if (this._mouseHoldProp) {
+        this._mouseHoldProp = null;
+        evaluateTouches([]);
+      }
+    });
 
     const bindWeaponTap = (el, actionName) => {
       if (!el) return;
+      let lastFire = 0;
       const fire = (e) => {
         e.preventDefault();
+        e.stopPropagation();
+        const now = performance.now();
+        if (now - lastFire < 140) return;
+        lastFire = now;
         this.p1Actions[actionName] = true;
         el.classList.add('active');
         setTimeout(() => el.classList.remove('active'), 140);
@@ -204,11 +306,15 @@ export class InputController {
   }
 
   resetTouch() {
+    this._mouseHoldProp = null;
     this.touch.left = false;
     this.touch.right = false;
     this.touch.gas = false;
     this.touch.brake = false;
     this.touch.drift = false;
+    for (const id of ['touchLeft', 'touchRight', 'touchGas', 'touchDrift', 'touchBrake']) {
+      document.getElementById(id)?.classList.remove('active');
+    }
   }
 
   getDriveInput(playerIndex = 0) {
@@ -261,7 +367,7 @@ export class InputController {
   }
 
   consumePlayerAction(playerIndex, name) {
-    const bag = playerIndex === 1 ? this.p2Actions : this.p1Actions;
+    const bag = playerIndex === 0 ? this.p1Actions : this.p2Actions;
     if (bag[name]) {
       bag[name] = false;
       return true;

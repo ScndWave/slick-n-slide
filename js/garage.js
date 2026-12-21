@@ -13,7 +13,7 @@ export const UPGRADE_DEFS = [
     icon: '⚡',
     name: 'Moottori',
     desc: 'Enemmän kiihtyvyyttä ja huippunopeutta',
-    costs: [350, 900, 2000, 4200, 8500],
+    costs: [250, 550, 1100, 2100, 3600],
     partNames: [
       'Vakio 1.3L',
       'Cooper S -ilmanotto',
@@ -29,7 +29,7 @@ export const UPGRADE_DEFS = [
     icon: '🛞',
     name: 'Sladirenkaat',
     desc: 'Hallitumpi sivuluisu & parempi sladi-tuotto',
-    costs: [350, 900, 2000, 4200, 8500],
+    costs: [250, 550, 1100, 2100, 3600],
     partNames: [
       'Vakio peltivanteet',
       '5-puolaiset aluvanteet',
@@ -38,14 +38,14 @@ export const UPGRADE_DEFS = [
       'Leveät lokasuojalevikkeet',
       'Drift Slick PRO -renkaat (MAX)',
     ],
-    statText: (lv) => `${(1 + lv * 0.2).toFixed(1)}× sladi-tuotto • +${lv * 5}% ohjaus`,
+    statText: (lv) => `${(1 + lv * 0.16).toFixed(2)}× sladi-tuotto • +${lv * 5}% ohjaus`,
   },
   {
     id: 'turbo',
     icon: '🔥',
     name: 'Nitro / Turbo',
     desc: 'Nopeampi lataus, GT-siipi & rajumpi boost',
-    costs: [450, 1100, 2400, 5000, 9500],
+    costs: [300, 650, 1250, 2350, 4000],
     partNames: [
       'Vakio pakoputki',
       'Tuplaputki + kattolippa',
@@ -61,7 +61,7 @@ export const UPGRADE_DEFS = [
     icon: '🛡️',
     name: 'Aseet & Panssari',
     desc: 'Rallipuskuri, lisävalot, aseet & kolhusuoja',
-    costs: [450, 1100, 2400, 5000, 9500],
+    costs: [300, 650, 1250, 2350, 4000],
     partNames: [
       'Vakio puskuri',
       'Keltaiset rallilisävalot',
@@ -77,20 +77,20 @@ export const UPGRADE_DEFS = [
 export const STRIPE_DEFS = [
   { id: 'twin', name: 'Klassiset tuplaraidat', cost: 0, icon: '║' },
   { id: 'none', name: 'Ei raitoja (Clean)', cost: 0, icon: '⬜' },
-  { id: 'center', name: 'Viper-keskiraita', cost: 180, icon: '┃' },
-  { id: 'checkered', name: 'Ruutulippukatto', cost: 380, icon: '🏁' },
-  { id: 'flames', name: 'Hot-Rod Liekit', cost: 650, icon: '🔥' },
+  { id: 'center', name: 'Viper-keskiraita', cost: 160, icon: '┃' },
+  { id: 'checkered', name: 'Ruutulippukatto', cost: 340, icon: '🏁' },
+  { id: 'flames', name: 'Hot-Rod Liekit', cost: 580, icon: '🔥' },
 ];
 
 export const RIM_DEFS = [
   { id: 'stock', name: 'Vakio Hopea', cost: 0, color: '#cbd5e1', spokes: 5 },
-  { id: 'black', name: 'Musta Sport 5-puola', cost: 220, color: '#334155', spokes: 5 },
-  { id: 'gold', name: 'Kultainen Ralli (OZ)', cost: 480, color: '#facc15', spokes: 6 },
-  { id: 'chrome', name: 'Kromi Deep-Dish', cost: 780, color: '#f8fafc', spokes: 8 },
-  { id: 'cyan', name: 'Neon-Turkoosi Drift', cost: 1150, color: '#22d3ee', spokes: 6 },
+  { id: 'black', name: 'Musta Sport 5-puola', cost: 200, color: '#334155', spokes: 5 },
+  { id: 'gold', name: 'Kultainen Ralli (OZ)', cost: 440, color: '#facc15', spokes: 6 },
+  { id: 'chrome', name: 'Kromi Deep-Dish', cost: 720, color: '#f8fafc', spokes: 8 },
+  { id: 'cyan', name: 'Neon-Turkoosi Drift', cost: 1050, color: '#22d3ee', spokes: 6 },
 ];
 
-export const PAINT_UNLOCK_COSTS = [0, 0, 0, 0, 0, 0, 450, 850, 1200];
+export const PAINT_UNLOCK_COSTS = [0, 0, 0, 0, 0, 0, 380, 720, 1080];
 
 export const MAX_UPGRADE_LEVEL = 5;
 
@@ -312,6 +312,32 @@ export class GarageProgression {
     return RIM_DEFS.find((r) => r.id === this.tuning.rim) || RIM_DEFS[0];
   }
 
+  getTotalUpgradeLevel() {
+    return (
+      this.getLevel('engine') +
+      this.getLevel('tires') +
+      this.getLevel('turbo') +
+      this.getLevel('armor')
+    );
+  }
+
+  /**
+   * Balanced Driver Tier (1..5): scales activity payouts smoothly (1.00x -> 1.75x) as upgrades
+   * get pricier, preventing both early-game inflation and late-game grind walls!
+   */
+  getDriverTier() {
+    const totalLv = this.getTotalUpgradeLevel();
+    if (totalLv >= 16) return { tier: 5, name: 'Joensuun Legenda', mult: 1.75 };
+    if (totalLv >= 12) return { tier: 4, name: 'Rallimestari', mult: 1.52 };
+    if (totalLv >= 8) return { tier: 3, name: 'Katukunkku', mult: 1.32 };
+    if (totalLv >= 4) return { tier: 2, name: 'Sladikuski', mult: 1.15 };
+    return { tier: 1, name: 'Tulokas', mult: 1.0 };
+  }
+
+  getEconomyMult() {
+    return this.getDriverTier().mult;
+  }
+
   /**
    * Returns tangible physics, gameplay & visual level/tuning info applied to the player's Mini Cooper!
    */
@@ -331,13 +357,14 @@ export class GarageProgression {
       accelMult: 1 + eng * 0.075,
       driftSteerMult: 1 + tir * 0.05,
       driftKeepBonus: tir * 0.025,
-      driftCoinMult: 1 + tir * 0.2,
+      driftCoinMult: 1 + tir * 0.16,
       turboSpeedMult: 1 + trb * 0.04,
       turboDurMult: 1 + trb * 0.14,
       driftChargeTime: Math.max(0.62, 1.1 - trb * 0.09),
       bonusOil: Math.ceil(arm / 2),
       bonusMissiles: Math.floor((arm + 1) / 2),
       impactKeepMult: Math.min(0.96, 0.85 + arm * 0.022),
+      economyMult: this.getEconomyMult(),
     };
   }
 }

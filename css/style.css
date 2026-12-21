@@ -1990,3 +1990,217 @@ body,
   font-size: 11px;
   opacity: 0.85;
 }
+
+
+/* ============================================================================
+   v2.2.0 PREMIUM MODERN ARCADE MENU REDESIGN & UNIFIED MULTIPLAYER UI
+   ============================================================================ */
+.touch-controls,
+.touch-controls button {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+.overlay {
+  background: radial-gradient(ellipse at 50% 15%, rgba(28, 42, 68, 0.72), rgba(6, 9, 15, 0.94));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.menu-card,
+.modal-card {
+  position: relative;
+  overflow-x: hidden;
+  background: linear-gradient(168deg, rgba(18, 25, 39, 0.96), rgba(10, 14, 23, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 24px;
+  box-shadow:
+    0 28px 72px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(56, 189, 248, 0.12) inset,
+    0 1px 0 rgba(255, 255, 255, 0.2) inset;
+}
+
+.menu-top-stripe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #ff4d4d 0%, #ffd60a 38%, #22d3ee 72%, #38bdf8 100%);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.55);
+}
+
+.menu-card::-webkit-scrollbar,
+.modal-card::-webkit-scrollbar {
+  width: 6px;
+}
+.menu-card::-webkit-scrollbar-thumb,
+.modal-card::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+}
+
+.brand-header {
+  margin-top: 2px;
+  margin-bottom: 14px;
+}
+
+.brand-header h1 {
+  background: linear-gradient(180deg, #ffffff 15%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(255, 77, 77, 0.35));
+  letter-spacing: 1.5px;
+}
+
+.brand-header h1 span {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.badge-retro {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.18), rgba(59, 130, 246, 0.14));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.18);
+}
+
+.wallet-bar {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.92));
+  border: 1px solid rgba(250, 204, 21, 0.32);
+  border-radius: 16px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+}
+
+.garage-launch-btn {
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  border: 1px solid rgba(254, 240, 138, 0.45);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.4);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.garage-launch-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* Unified 2-Tab Segmented Player Selector */
+.player-toggle-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 15px;
+  background: rgba(8, 13, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 12px;
+}
+
+.player-toggle-2 .player-mode-btn {
+  padding: 10px 14px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+}
+
+.player-toggle-2 .player-mode-btn.active {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.24), rgba(59, 130, 246, 0.22));
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(34, 211, 238, 0.2);
+}
+
+/* Unified Multiplayer Container + Desktop-only Local/Online Sub-switch */
+.mp-panel {
+  margin-bottom: 12px;
+}
+
+.mp-sub-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.mp-sub-btn {
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.mp-sub-btn.active {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(250, 204, 21, 0.14);
+  color: #fef08a;
+}
+
+/* Polished Mode Cards & Section Blocks */
+.mode-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(155deg, rgba(30, 41, 59, 0.55), rgba(15, 23, 42, 0.75));
+  padding: 13px 14px;
+}
+
+.mode-card.active {
+  border-color: rgba(255, 214, 10, 0.85);
+  background: linear-gradient(145deg, rgba(255, 214, 10, 0.18), rgba(255, 77, 77, 0.12));
+  box-shadow: 0 8px 24px rgba(255, 214, 10, 0.16);
+}
+
+.spawn-btn,
+.track-item {
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.09);
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.spawn-btn.active,
+.track-item.active {
+  border-color: var(--accent-cyan);
+  background: linear-gradient(145deg, rgba(34, 211, 238, 0.18), rgba(37, 99, 235, 0.12));
+  box-shadow: 0 4px 16px rgba(34, 211, 238, 0.16);
+}
+
+.settings-row {
+  background: rgba(10, 15, 26, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+}
+
+.btn-primary {
+  padding: 15px 22px;
+  border-radius: 16px;
+  font-size: 16px;
+  letter-spacing: 1px;
+  background: linear-gradient(135deg, #ef4444 0%, #f97316 55%, #f59e0b 100%);
+  box-shadow:
+    0 10px 28px rgba(239, 68, 68, 0.42),
+    0 1px 0 rgba(255, 255, 255, 0.35) inset;
+}
+
+/* Hide desktop keyboard hints & split-screen toggle automatically on touch phones! */
+@media (pointer: coarse) {
+  .controls-help {
+    display: none !important;
+  }
+}
