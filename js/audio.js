@@ -331,4 +331,57 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.1);
   }
+
+  playCoin(comboStep = 1) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const scale = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 2349.32, 2637.02];
+    const f1 = scale[Math.min(scale.length - 1, Math.max(0, comboStep - 1))];
+    const f2 = f1 * 1.25;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f1, now);
+    osc.frequency.setValueAtTime(f2, now + 0.055);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
+  playCashRegister() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [880, 1318.5, 1760].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.045);
+      g.gain.setValueAtTime(0.09, now + i * 0.045);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.14);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now + i * 0.045);
+      osc.stop(now + i * 0.045 + 0.15);
+    });
+  }
+
+  playUpgrade() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [392, 523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.05);
+      g.gain.setValueAtTime(0.11, now + i * 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.18);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now + i * 0.05);
+      osc.stop(now + i * 0.05 + 0.19);
+    });
+  }
 }

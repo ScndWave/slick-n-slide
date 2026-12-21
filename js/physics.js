@@ -51,10 +51,11 @@ export function resolveWorldCollisions(
       const vn = car.vx * bHit.nx + car.vy * bHit.ny;
       if (vn < 0) {
         const impact = Math.abs(vn);
+        const keep = car.impactKeepMult || 0.85;
         car.vx -= 1.35 * vn * bHit.nx;
         car.vy -= 1.35 * vn * bHit.ny;
-        car.vx *= 0.85;
-        car.vy *= 0.85;
+        car.vx *= keep;
+        car.vy *= keep;
         if (impact > 6) {
           particles.spawnSparks(car.x - bHit.nx * r, car.y - bHit.ny * r, 7);
           if (car.role === 'player') {

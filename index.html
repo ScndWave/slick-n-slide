@@ -32,6 +32,10 @@
           <span class="pin">📍</span>
           <span id="hudStreet">Joensuu</span>
         </div>
+        <div class="hud-coins-pill" title="Kerätyt kolikot (Autotalliin)">
+          <span>💰</span>
+          <span id="hudCoins" class="mono">0 €</span>
+        </div>
         <div id="hudDriftBadge" class="drift-badge hidden">
           <span id="hudDriftText">SLADI!</span>
           <span id="hudDriftPoints">+0</span>
@@ -207,9 +211,23 @@
     <div id="menuOverlay" class="overlay">
       <div class="menu-card">
         <div class="brand-header">
-          <div class="badge-retro">JOENSUU 3D • MINI COOPER EDITION • <span id="menuVersionBadge">v1.8.1</span></div>
+          <div class="badge-retro">JOENSUU 3D • MINI COOPER EDITION • <span id="menuVersionBadge">v1.9.0</span></div>
           <h1>SLICK <span>'N'</span> SLIDE</h1>
-          <p class="subtitle">Aja vapaasti Torilta lentoasemalle, temppuile Pilkon Citymarketissa tai kisaa kaduilla!</p>
+          <p class="subtitle">Aja vapaasti Torilta lentoasemalle, kerää kolikoita &amp; viritä Mini Cooperisi Autotallissa!</p>
+        </div>
+
+        <div id="walletBar" class="wallet-bar">
+          <div class="wallet-balance">
+            <span class="wallet-icon">💰</span>
+            <div>
+              <div class="wallet-label">KASSA</div>
+              <div id="menuCoins" class="wallet-amount mono">0 €</div>
+            </div>
+          </div>
+          <button id="btnOpenGarage" class="garage-launch-btn" type="button">
+            <span>🔧 AUTOTALLI</span>
+            <span id="garageAffordDot" class="afford-dot hidden">!</span>
+          </button>
         </div>
 
         <div id="loadingBanner" class="loading-banner">
@@ -392,8 +410,10 @@
     <div id="pauseOverlay" class="overlay hidden">
       <div class="modal-card">
         <h2>TAUKO</h2>
+        <div id="pauseSessionCoins" class="session-coins-banner">💰 Tässä ajossa ansaittu: +0 €</div>
         <div class="modal-buttons">
           <button id="btnResume" class="btn-primary">JATKA AJOA</button>
+          <button id="btnPauseGarage" class="btn-garage">🔧 AUTOTALLI &amp; VIRITYKSET</button>
           <button id="btnRestart" class="btn-secondary">ALOITA ALUSTA</button>
           <button id="btnBackToMenu" class="btn-ghost">PÄÄVALIKKO</button>
         </div>
@@ -405,10 +425,33 @@
       <div class="modal-card finish-card">
         <div class="badge-retro" id="finishBadge">MAALISSA!</div>
         <h2 id="finishTitle">1. SIJA!</h2>
+        <div id="finishCoinsBanner" class="session-coins-banner">💰 Ansaittu tässä ajossa: +0 €</div>
         <div id="finishResults" class="results-table"></div>
         <div class="modal-buttons">
           <button id="btnPlayAgain" class="btn-primary">AJA UUDELLEEN</button>
+          <button id="btnFinishGarage" class="btn-garage">🔧 AUTOTALLI — VIRITÄ AUTOA!</button>
           <button id="btnFinishMenu" class="btn-secondary">VAIHDA RATAA / VALIKKO</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GARAGE / UPGRADES OVERLAY (Hill Climb Racing Style!) -->
+    <div id="garageOverlay" class="overlay hidden">
+      <div class="modal-card garage-card">
+        <div class="garage-header">
+          <div>
+            <div class="badge-retro">MINI COOPER • VIRITYSPAJA</div>
+            <h2>🔧 AUTOTALLI</h2>
+          </div>
+          <div class="garage-wallet">
+            <span class="wallet-label">KASSA</span>
+            <strong id="garageCoins" class="mono">0 €</strong>
+          </div>
+        </div>
+        <div id="garageGrid" class="garage-grid"></div>
+        <div class="garage-tip">💡 Kerää kaduilta <b>kolikoita (+25 €)</b> ja <b>timantteja (+100 €)</b>, ketjuta pitkiä sladeja, pakene poliiseilta tai voita katukisoja!</div>
+        <div class="modal-buttons">
+          <button id="btnCloseGarage" class="btn-primary">TAKAISIN / AJAMAAN →</button>
         </div>
       </div>
     </div>

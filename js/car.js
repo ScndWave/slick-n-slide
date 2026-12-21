@@ -39,8 +39,14 @@ export class Car {
     this.input = { throttle: 0, steer: 0, drift: false };
 
     // Weapons & status
-    this.oilCount = this.role === 'traffic' || this.role === 'police' ? 0 : CONFIG.INITIAL_OIL;
-    this.missileCount = this.role === 'traffic' || this.role === 'police' ? 0 : CONFIG.INITIAL_MISSILES;
+    this.upgrades = opts.upgrades || null;
+    this.impactKeepMult = this.upgrades ? this.upgrades.impactKeepMult : 0.85;
+    this.onDriftBank = opts.onDriftBank || null;
+
+    const bonusOil = this.upgrades ? this.upgrades.bonusOil : 0;
+    const bonusMissiles = this.upgrades ? this.upgrades.bonusMissiles : 0;
+    this.oilCount = this.role === 'traffic' || this.role === 'police' ? 0 : CONFIG.INITIAL_OIL + bonusOil;
+    this.missileCount = this.role === 'traffic' || this.role === 'police' ? 0 : CONFIG.INITIAL_MISSILES + bonusMissiles;
     this.oilCooldown = 0;
     this.missileCooldown = 0;
     this.turboTimer = 0;
@@ -272,6 +278,7 @@ export class Car {
       this.vy *= Math.max(0, 1 - 1.5 * dt);
     } else {
       const { throttle, steer, drift } = this.input;
+      const u = this.upgrades;
       const isTraffic = this.role === 'traffic' && !this.streetRacing;
       const isPolice = this.role === 'police';
       const maxSpd = isTraffic
@@ -281,8 +288,9 @@ export class Car {
           ? CONFIG.MAX_SPEED * this.aiSpeedFactor
           : 12.5
         : this.turboTimer > 0
-        ? CONFIG.TURBO_MAX_SPEED
-        : CONFIG.MAX_SPEED * (this.role === 'ai' || this.streetRacing ? this.aiSpeedFactor : 1.0);
+        ? CONFIG.TURBO_MAX_SPEED * (u ? u.turboSpeedMult : 1.0)
+        : CONFIG.MAX_SPEED *
+          (this.role === 'ai' || this.streetRacing ? this.aiSpeedFactor : u ? u.speedMult : 1.0);
 
       const cos0 = Math.cos(this.angle);
       const sin0 = Math.sin(this.angle);
@@ -306,7 +314,9 @@ export class Car {
 
       const speedFactor = Math.min(1, speedNow / 6.0);
       const reverseSign = vFwd >= -0.8 ? 1 : -1;
-      const maxSteerRate = activeDrift ? CONFIG.DRIFT_STEER_RATE : CONFIG.STEER_RATE;
+      const maxSteerRate = activeDrift
+        ? CONFIG.DRIFT_STEER_RATE * (u ? u.driftSteerMult : 1.0)
+        : CONFIG.STEER_RATE;
 
       let velSlip = 0;
       if (speedNow > 3.5) {
@@ -346,6 +356,7 @@ export class Car {
           ? CONFIG.ACCEL * 1.08
           : 15
         : CONFIG.ACCEL *
+          (u ? u.accelMult : 1.0) *
           (this.turboTimer > 0 ? 1.48 : activeDrift ? CONFIG.DRIFT_THRUST_BOOST : 1.0);
 
       if (throttle > 0) {
@@ -361,7 +372,8 @@ export class Car {
       }
 
       const baseDrag = this.onRoad ? CONFIG.COAST_DRAG : CONFIG.OFFROAD_DRAG;
-      const driftDrag = drift && throttle <= 0 ? 0.8 : drift ? CONFIG.DRIFT_SPEED_KEEP : 0;
+      const keepSpeed = Math.max(0.02, CONFIG.DRIFT_SPEED_KEEP - (u ? u.driftKeepBonus : 0));
+      const driftDrag = drift && throttle <= 0 ? 0.8 : drift ? keepSpeed : 0;
       vFwd *= Math.max(0, 1 - (baseDrag + driftDrag) * dt);
 
       if (vFwd > maxSpd) {
@@ -391,8 +403,10 @@ export class Car {
         this.wasDrifting = true;
         this.driftDuration += dt;
       } else {
-        if (this.wasDrifting && this.driftDuration > 1.1 && this.role === 'player' && !isOilSlip) {
-          this.triggerTurbo(Math.min(0.75, 0.3 + this.driftDuration * 0.12));
+        const chargeNeed = u ? u.driftChargeTime : 1.1;
+        if (this.wasDrifting && this.driftDuration > chargeNeed && this.role === 'player' && !isOilSlip) {
+          const dur = Math.min(0.85, 0.32 + this.driftDuration * 0.13) * (u ? u.turboDurMult : 1.0);
+          this.triggerTurbo(dur);
         }
         this.wasDrifting = false;
         this.driftDuration = 0;
@@ -422,11 +436,15 @@ export class Car {
       } else if (this.driftComboTimer > 0) {
         this.driftComboTimer -= dt;
         if (this.driftComboTimer <= 0 && this.driftComboScore > 0) {
-          this.totalDriftScore += this.driftComboScore;
-          if (this.driftComboScore > this.bestDriftCombo) {
-            this.bestDriftCombo = this.driftComboScore;
+          const banked = this.driftComboScore;
+          this.totalDriftScore += banked;
+          if (banked > this.bestDriftCombo) {
+            this.bestDriftCombo = banked;
           }
           this.driftComboScore = 0;
+          if (banked >= 40) {
+            this.onDriftBank?.(banked, this.x, this.y);
+          }
         }
       }
     }

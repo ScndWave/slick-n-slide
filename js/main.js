@@ -12,6 +12,8 @@ import { PoliceSystem } from './police.js';
 import { StuntManager, STUNT_COURSES } from './stunt.js';
 import { StreetRaceManager } from './streetrace.js';
 import { NetworkManager } from './net.js';
+import { GarageProgression, UPGRADE_DEFS, MAX_UPGRADE_LEVEL, formatCoins } from './garage.js';
+import { CoinManager } from './coins.js';
 import { Renderer } from './renderer.js';
 
 function formatTime(sec) {
@@ -35,6 +37,8 @@ class GameApp {
     this.stunt = new StuntManager();
     this.streetRace = new StreetRaceManager();
     this.net = new NetworkManager();
+    this.garage = new GarageProgression();
+    this.coins = new CoinManager();
     this.world = new DynamicCityWorld();
     this.renderer = new Renderer(this.canvas, this.minimapCanvas);
 
@@ -85,6 +89,14 @@ class GameApp {
       hudSpeed: document.getElementById('hudSpeed'),
       hudSpeedSign: document.getElementById('hudSpeedSign'),
       hudStreet: document.getElementById('hudStreet'),
+      hudCoins: document.getElementById('hudCoins'),
+      menuCoins: document.getElementById('menuCoins'),
+      garageAffordDot: document.getElementById('garageAffordDot'),
+      garageOverlay: document.getElementById('garageOverlay'),
+      garageCoins: document.getElementById('garageCoins'),
+      garageGrid: document.getElementById('garageGrid'),
+      pauseSessionCoins: document.getElementById('pauseSessionCoins'),
+      finishCoinsBanner: document.getElementById('finishCoinsBanner'),
       hudDriftBadge: document.getElementById('hudDriftBadge'),
       hudDriftText: document.getElementById('hudDriftText'),
       hudDriftPoints: document.getElementById('hudDriftPoints'),
@@ -187,10 +199,17 @@ class GameApp {
   }
 
   _bindMenuUI() {
-    // Display Version Number & Latest Change right on the Main Menu!
+    // Display Version Number, Latest Change & Persistent Coin Wallet on Main Menu!
     if (this.ui.menuVersionBadge) this.ui.menuVersionBadge.textContent = CONFIG.VERSION;
     if (this.ui.menuVersionText) this.ui.menuVersionText.textContent = CONFIG.VERSION;
     if (this.ui.menuLastChange) this.ui.menuLastChange.textContent = CONFIG.LAST_CHANGE;
+    this._syncCoinUI();
+
+    // Garage Modal Buttons (Main Menu, Pause Screen, Finish Screen!)
+    document.getElementById('btnOpenGarage')?.addEventListener('click', () => this._openGarage());
+    document.getElementById('btnPauseGarage')?.addEventListener('click', () => this._openGarage());
+    document.getElementById('btnFinishGarage')?.addEventListener('click', () => this._openGarage());
+    document.getElementById('btnCloseGarage')?.addEventListener('click', () => this._closeGarage());
 
     // 1P / 2P Wireless iPhone / 2P Same-Device selector
     const setPlayerMode = (mode) => {
@@ -694,12 +713,105 @@ class GameApp {
     }
   }
 
+  _syncCoinUI() {
+    const txt = formatCoins(this.garage.coins);
+    if (this.ui.menuCoins) this.ui.menuCoins.textContent = txt;
+    if (this.ui.hudCoins) this.ui.hudCoins.textContent = txt;
+    if (this.ui.garageCoins) this.ui.garageCoins.textContent = txt;
+    if (this.ui.garageAffordDot) {
+      this.ui.garageAffordDot.classList.toggle('hidden', !this.garage.canAffordAny());
+    }
+  }
+
+  _openGarage() {
+    this.sound.unlock();
+    this._renderGarage();
+    this.ui.garageOverlay?.classList.remove('hidden');
+  }
+
+  _closeGarage() {
+    this.ui.garageOverlay?.classList.add('hidden');
+    this._syncCoinUI();
+    // Apply newly purchased upgrades immediately if paused mid-drive!
+    if (this.playerCar) {
+      const stats = this.garage.getCarStats();
+      this.playerCar.upgrades = stats;
+      this.playerCar.impactKeepMult = stats.impactKeepMult;
+    }
+  }
+
+  _renderGarage() {
+    this._syncCoinUI();
+    if (!this.ui.garageGrid) return;
+    this.ui.garageGrid.innerHTML = '';
+
+    for (const def of UPGRADE_DEFS) {
+      const lv = this.garage.getLevel(def.id);
+      const nextCost = this.garage.getNextCost(def.id);
+      const canBuy = this.garage.canAfford(def.id);
+      const isMax = nextCost === null;
+
+      const card = document.createElement('div');
+      card.className = 'upgrade-card';
+
+      let barsHtml = '';
+      for (let i = 0; i < MAX_UPGRADE_LEVEL; i++) {
+        barsHtml += `<div class="upgrade-bar ${i < lv ? 'filled' : ''}"></div>`;
+      }
+
+      const btnClass = isMax ? 'is-max' : canBuy ? 'can-buy' : '';
+      const btnText = isMax ? 'MAX TASO ✓' : `VIRITÄ • ${formatCoins(nextCost)}`;
+
+      card.innerHTML = `
+        <div class="upgrade-top">
+          <span class="upgrade-name">${def.icon} ${def.name}</span>
+          <span class="upgrade-lv">Taso ${lv}/${MAX_UPGRADE_LEVEL}</span>
+        </div>
+        <div class="upgrade-desc">${def.desc}</div>
+        <div class="upgrade-stat">${lv > 0 ? def.statText(lv) : 'Vakio (ei virityksiä vielä)'}</div>
+        <div class="upgrade-bars">${barsHtml}</div>
+        <button class="upgrade-buy-btn ${btnClass}" type="button" ${isMax || !canBuy ? 'disabled' : ''}>${btnText}</button>
+      `;
+
+      const buyBtn = card.querySelector('.upgrade-buy-btn');
+      if (canBuy && buyBtn) {
+        buyBtn.addEventListener('click', () => {
+          if (this.garage.buyUpgrade(def.id)) {
+            this.sound.playUpgrade();
+            this._renderGarage();
+            this.showToast(`🔧 ${def.name} päivitetty tasolle ${this.garage.getLevel(def.id)}!`);
+          }
+        });
+      }
+      this.ui.garageGrid.appendChild(card);
+    }
+  }
+
+  _rewardCoins(amount, x, y, popupText = null) {
+    const gained = this.garage.addCoins(amount);
+    if (gained <= 0) return;
+    this._syncCoinUI();
+    if (isFinite(x) && isFinite(y)) {
+      this.coins.addPopup(x, y, popupText || `+${gained} €`, '#4ade80');
+    }
+  }
+
+  _handleDriftBank(score, x, y) {
+    const stats = this.garage.getCarStats();
+    const earned = Math.max(10, Math.round(score * 0.14 * stats.driftCoinMult));
+    this.garage.addCoins(earned);
+    this._syncCoinUI();
+    this.sound.playCashRegister();
+    this.coins.addPopup(x, y, `SLADI +${earned} €`, '#fde047');
+  }
+
   openMenu() {
     this.state = 'menu';
     this.sound.silenceContinuous();
     this.police.reset();
     this.stunt.reset();
     this.streetRace.reset();
+    this.coins.clear();
     this._setMapSize(0);
     this.ui.hud.classList.add('hidden');
     this.ui.hud.classList.remove('is-2p');
@@ -709,8 +821,10 @@ class GameApp {
     this.ui.netStatusBadge?.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
+    this.ui.garageOverlay?.classList.add('hidden');
     this.ui.countdown.classList.add('hidden');
     this.ui.menuOverlay.classList.remove('hidden');
+    this._syncCoinUI();
     this._syncStartButton();
     this._syncTouchVisibility();
   }
@@ -719,11 +833,15 @@ class GameApp {
     if (this.state === 'playing') {
       this.state = 'paused';
       this.sound.silenceContinuous();
+      if (this.ui.pauseSessionCoins) {
+        this.ui.pauseSessionCoins.textContent = `💰 Tässä ajossa ansaittu: +${formatCoins(this.garage.sessionCoins)} (Kassa: ${formatCoins(this.garage.coins)})`;
+      }
       this.ui.pauseOverlay.classList.remove('hidden');
       this._syncTouchVisibility();
     } else if (this.state === 'paused') {
       this.state = 'playing';
       this.ui.pauseOverlay.classList.add('hidden');
+      this.ui.garageOverlay?.classList.add('hidden');
       this._syncTouchVisibility();
     }
   }
@@ -776,11 +894,16 @@ class GameApp {
     this.police.reset();
     this.stunt.reset();
     this.streetRace.reset();
+    this.coins.clear();
+    this.garage.resetSession();
     this.cars = [];
     this.players = [];
     this.remoteCars.clear();
     this.raceTime = 0;
     this.finishGraceTimer = -1;
+
+    const myUpgrades = this.garage.getCarStats();
+    const onDriftBank = (score, x, y) => this._handleDriftBank(score, x, y);
 
     const isNetMP = this.net.isActive;
     const is2P = !isNetMP && this.playerCount === 2;
@@ -812,6 +935,8 @@ class GameApp {
           x: pos.x,
           y: pos.y,
           angle: pos.angle,
+          upgrades: isMe ? myUpgrades : null,
+          onDriftBank: isMe ? onDriftBank : null,
         });
         if (weaponLoadout === 'free') {
           car.oilCount = CONFIG.MAX_OIL;
@@ -869,6 +994,8 @@ class GameApp {
           x: sp.x,
           y: sp.y,
           angle: sp.angle,
+          upgrades: myUpgrades,
+          onDriftBank,
         });
         p1.oilCount = 0;
         p1.missileCount = 0;
@@ -894,6 +1021,7 @@ class GameApp {
         this.showToast(`🚧 Pilkon Citymarket: ${course.name} — Pujottele kartiot kaatamatta!`);
       }
 
+      this.coins.spawnForStunt(this.stunt);
       this.state = 'countdown';
       this.countdownTimer = 2.6;
       this.lastCountdownBeep = 4;
@@ -928,6 +1056,8 @@ class GameApp {
           x: grid[0].x,
           y: grid[0].y,
           angle: grid[0].angle,
+          upgrades: myUpgrades,
+          onDriftBank,
         });
         this.players.push(p1);
         this.cars.push(p1);
@@ -970,6 +1100,7 @@ class GameApp {
       }
 
       this.weapons.spawnPickups(this.activeTrack.pickupSpawns);
+      this.coins.spawnForTrack(this.activeTrack);
 
       this.state = 'countdown';
       this.countdownTimer = 3.2;
@@ -1028,9 +1159,11 @@ class GameApp {
           x: spawn.x,
           y: spawn.y,
           angle: spawn.angle,
+          upgrades: myUpgrades,
+          onDriftBank,
         });
-        p1.oilCount = CONFIG.MAX_OIL;
-        p1.missileCount = CONFIG.MAX_MISSILES;
+        p1.oilCount = CONFIG.MAX_OIL + myUpgrades.bonusOil;
+        p1.missileCount = CONFIG.MAX_MISSILES + myUpgrades.bonusMissiles;
         this.players.push(p1);
         this.cars.push(p1);
         this.playerCar = p1;
@@ -1183,13 +1316,21 @@ class GameApp {
     const standings = this._getStandings();
     this.ui.finishBadge.textContent = this.activeTrack.def.name.toUpperCase();
 
+    const playerPos = standings.indexOf(this.playerCar) + 1;
+    const podiumReward = playerPos === 1 ? 400 : playerPos === 2 ? 220 : playerPos === 3 ? 120 : 60;
+    this.garage.addCoins(podiumReward);
+    this._syncCoinUI();
+
     if (this.players.length === 2) {
       const winner = standings[0];
       this.ui.finishTitle.textContent = `🏆 ${winner.name.toUpperCase()} VOITTI!`;
     } else {
-      const playerPos = standings.indexOf(this.playerCar) + 1;
       this.ui.finishTitle.textContent =
         playerPos === 1 ? '🏆 VOITTO! 1. SIJA!' : `🏁 ${playerPos}. SIJA!`;
+    }
+
+    if (this.ui.finishCoinsBanner) {
+      this.ui.finishCoinsBanner.textContent = `💰 Palkinto +${formatCoins(podiumReward)} • Ajo yhteensä +${formatCoins(this.garage.sessionCoins)} (Kassa: ${formatCoins(this.garage.coins)})`;
     }
 
     this.ui.finishResults.innerHTML = standings
@@ -1212,8 +1353,19 @@ class GameApp {
     this.sound.silenceContinuous();
     this._syncTouchVisibility();
 
+    const medalReward = summary.medal.includes('KULTA')
+      ? 350
+      : summary.medal.includes('HOPEA')
+      ? 200
+      : 100;
+    this.garage.addCoins(medalReward);
+    this._syncCoinUI();
+
     this.ui.finishBadge.textContent = `PILKON CITYMARKET • ${summary.courseName.toUpperCase()}`;
     this.ui.finishTitle.textContent = `${summary.medal}  ${formatTime(summary.totalTime)}`;
+    if (this.ui.finishCoinsBanner) {
+      this.ui.finishCoinsBanner.textContent = `💰 Mitalipalkinto +${formatCoins(medalReward)} • Ajo yhteensä +${formatCoins(this.garage.sessionCoins)} (Kassa: ${formatCoins(this.garage.coins)})`;
+    }
     this.ui.finishResults.innerHTML = `
       <div class="result-row player"><span>Ajoaika</span><span class="mono">${formatTime(summary.rawTime)}</span></div>
       <div class="result-row"><span>Kaadetut kartiot (${summary.knocked} kpl)</span><span class="mono">+${summary.penalty.toFixed(1)} s</span></div>
@@ -1289,6 +1441,7 @@ class GameApp {
       this.mode === 'free' && kmh > limit + CONFIG.POLICE_SPEED_GRACE_KMH
     );
     this.ui.hudStreet.textContent = p.streetName || 'Joensuu';
+    if (this.ui.hudCoins) this.ui.hudCoins.textContent = formatCoins(this.garage.coins);
 
     if (p.driftComboScore > 15) {
       this.ui.hudDriftBadge.classList.remove('hidden');
@@ -1461,16 +1614,37 @@ class GameApp {
         this.trafficMaintainTimer = 1.5;
         maintainFreemodeTraffic(this.world, this.playerCar, this.cars, 18);
       }
-      this.police.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s, 0));
+      this.coins.maintainFreemode(this.world, this.playerCar, dt);
+      const onCoinReward = (amt, x, y, lbl) => this._rewardCoins(amt, x, y, lbl);
+      this.police.update(
+        dt,
+        this.playerCar,
+        this.world,
+        this.cars,
+        this.sound,
+        (m, s) => this.showToast(m, s, 0),
+        onCoinReward
+      );
       if (!this.net.isActive && this.players.length === 1) {
         try {
-          this.streetRace.update(dt, this.playerCar, this.world, this.cars, this.sound, (m, s) => this.showToast(m, s, 0));
+          this.streetRace.update(
+            dt,
+            this.playerCar,
+            this.world,
+            this.cars,
+            this.sound,
+            (m, s) => this.showToast(m, s, 0),
+            onCoinReward
+          );
         } catch (err) {
           console.error('StreetRace error:', err);
           this.streetRace.reset();
         }
       }
     }
+
+    // Update collectible Joensuu coins & rising "+25 €" popups in ALL modes!
+    this.coins.update(dt, this.playerCar, this.garage, this.sound, this.mode === 'race');
 
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
@@ -1588,7 +1762,8 @@ class GameApp {
           this.elapsedTime,
           this.mode === 'free' ? this.police.bustedProgress : 0,
           this.stunt.active ? this.stunt : null,
-          srObj
+          srObj,
+          this.state === 'menu' ? null : this.coins
         );
         // Throttle radar minimap redraw to 15 FPS (every 4th frame) for silky 60 FPS in 2P & iPhone!
         if (this.state !== 'menu' && this.state !== 'loading' && this.frameCount % 4 === 0) {

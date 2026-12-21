@@ -63,7 +63,7 @@ export class StreetRaceManager {
     this.awayTimer = 0;
   }
 
-  update(dt, playerCar, world, allCars, sound, onEvent) {
+  update(dt, playerCar, world, allCars, sound, onEvent, onCoinReward = null) {
     if (!playerCar || playerCar.hazardState) return;
 
     if (!this.active) {
@@ -116,7 +116,7 @@ export class StreetRaceManager {
     this.elapsed += dt;
     const rival = this.challenger;
     if (!rival || !allCars.includes(rival) || rival.hazardState) {
-      this._endRace(true, playerCar, sound, onEvent, 'Vastustaja keskeytti — VOITTO!');
+      this._endRace(true, playerCar, sound, onEvent, onCoinReward, 'Vastustaja keskeytti — VOITTO! +300 €');
       return;
     }
 
@@ -130,11 +130,11 @@ export class StreetRaceManager {
 
     // Check finish!
     if (pDist < 24) {
-      this._endRace(true, playerCar, sound, onEvent);
+      this._endRace(true, playerCar, sound, onEvent, onCoinReward);
       return;
     }
     if (rDist < 20) {
-      this._endRace(false, playerCar, sound, onEvent);
+      this._endRace(false, playerCar, sound, onEvent, onCoinReward);
       return;
     }
 
@@ -268,7 +268,7 @@ export class StreetRaceManager {
     }
   }
 
-  _endRace(playerWon, playerCar, sound, onEvent, customMsg = null) {
+  _endRace(playerWon, playerCar, sound, onEvent, onCoinReward = null, customMsg = null) {
     const rivalName = this.challenger?.name || 'Vastustaja';
     if (this.challenger) {
       this.challenger.streetRacing = false;
@@ -284,10 +284,12 @@ export class StreetRaceManager {
     if (playerWon) {
       this.wins++;
       const bonus = 1500;
+      const coinBonus = 300;
       playerCar.totalDriftScore += bonus;
       sound.playLapFanfare(true);
+      onCoinReward?.(coinBonus, playerCar.x, playerCar.y, `KATUKISA +${coinBonus} €`);
       onEvent?.(
-        customMsg || `🏆 VOITIT KATUKISAN (${rivalName})! +${bonus} p • Putki: ${this.wins}`,
+        customMsg || `🏆 VOITIT KATUKISAN (${rivalName})! +${coinBonus} € • Putki: ${this.wins}`,
         0.28
       );
     } else {

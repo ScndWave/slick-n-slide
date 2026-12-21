@@ -142,7 +142,7 @@ export class PoliceSystem {
     return cruiser;
   }
 
-  update(dt, playerCar, world, allCars, sound, onEvent) {
+  update(dt, playerCar, world, allCars, sound, onEvent, onCoinReward = null) {
     if (!this.enabled || !playerCar) {
       this.sirenProximity = 0;
       return;
@@ -255,15 +255,18 @@ export class PoliceSystem {
         this.isEscaping = true;
         this.escapeTimer -= dt;
         if (this.escapeTimer <= 0) {
-          const bonus = this.wantedLevel * 400;
+          const starsEscaped = this.wantedLevel;
+          const bonus = starsEscaped * 400;
+          const coinBonus = starsEscaped * 150;
           playerCar.totalDriftScore += bonus;
           this.wantedLevel = 0;
           this.heatScore = 0;
           this.bustedProgress = 0;
           this.isEscaping = false;
           for (const p of this.policeCars) p.sirenActive = false;
-          sound.playPickup();
-          onEvent?.(`✅ KARATTU POLIISEILTA! +${bonus} pistettä!`, 0);
+          sound.playCashRegister();
+          onCoinReward?.(coinBonus, playerCar.x, playerCar.y, `POLIISIPAKO +${coinBonus} €`);
+          onEvent?.(`✅ KARATTU POLIISEILTA! +${coinBonus} € & +${bonus} p!`, 0);
         }
       } else {
         this.isEscaping = false;

@@ -145,7 +145,7 @@ export class Renderer {
   /**
    * Renders either full-screen 1-Player view OR side-by-side Split-Screen 2-Player view!
    */
-  renderWorld(world, track, cars, weapons, particles, players, timeSec, bustedProgress = 0, stunt = null, streetRace = null) {
+  renderWorld(world, track, cars, weapons, particles, players, timeSec, bustedProgress = 0, stunt = null, streetRace = null, coinMgr = null) {
     const ctx = this.ctx;
     const w = this.viewW;
     const h = this.viewH;
@@ -167,7 +167,8 @@ export class Renderer {
         bustedProgress,
         false,
         stunt,
-        streetRace
+        streetRace,
+        coinMgr
       );
       return;
     }
@@ -188,7 +189,8 @@ export class Renderer {
       bustedProgress,
       true,
       stunt,
-      streetRace
+      streetRace,
+      coinMgr
     );
     this._renderViewport(
       ctx,
@@ -204,7 +206,8 @@ export class Renderer {
       0,
       true,
       stunt,
-      streetRace
+      streetRace,
+      coinMgr
     );
 
     // Crisp glowing center divider between P1 and P2 screens
@@ -230,7 +233,8 @@ export class Renderer {
     bustedProgress,
     isSplit,
     stunt = null,
-    streetRace = null
+    streetRace = null,
+    coinMgr = null
   ) {
     const zoom = cam.currentZoom;
     const isChase = this.cameraMode === 'chase3d';
@@ -344,6 +348,18 @@ export class Renderer {
     );
     if (stunt && stunt.active) {
       this._drawStuntCones3D(ctx, stunt, proj, minX, minY, maxX, maxY);
+    }
+    if (coinMgr) {
+      coinMgr.draw3D(
+        ctx,
+        (wx, wy, wz, p) => this._worldToScreen(wx, wy, wz, p),
+        proj,
+        minX,
+        minY,
+        maxX,
+        maxY,
+        timeSec
+      );
     }
     this._drawTrafficSigns3D(ctx, world, minX, minY, maxX, maxY, proj);
 

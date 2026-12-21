@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.8.1',
+  VERSION: 'v1.9.0',
   LAST_CHANGE:
-    'Pilkon Citymarketin temppukenttä suurennettu (310×200 m), vähemmän kartioita ja leveä pujottelurata kunnon sladeille!',
+    '💰 Joensuu-kolikot & timantit kaduille, sladi-rahat, pysyvä kassa ja 🔧 Autotalli (4 viritystä: Moottori, Sladirenkaat, Nitro/Turbo, Aseet & Panssari)!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
