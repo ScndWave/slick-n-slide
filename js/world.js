@@ -422,6 +422,7 @@ export class DynamicCityWorld {
 
     // 2. Ingest ROADS FIRST so buildings & signs can be cleanly cleared off the widened asphalt!
     for (const r of sec.roads || []) {
+      r._gravel = this._isGravelRoad(r);
       this.roads.push(r);
       const roadW = this._getRoadWidth(r);
       const halfW = roadW * 0.5;
@@ -430,6 +431,7 @@ export class DynamicCityWorld {
         const a = r.pts[i];
         const b = r.pts[i + 1];
         const seg = {
+          road: r,
           ax: a[0],
           ay: a[1],
           bx: b[0],
@@ -438,6 +440,7 @@ export class DynamicCityWorld {
           name: r.n || '',
           speedLimit: ms,
           bridge: !!r.br,
+          gravel: r._gravel,
         };
         const pad = halfW + 2;
         this._insertGrid(
@@ -799,11 +802,37 @@ export class DynamicCityWorld {
     return cands.filter((s) => s.k === 'stop' && Math.hypot(s.x - x, s.y - y) <= radius);
   }
 
+  _isGravelRoad(r) {
+    if (!r || r.br || r.t === 'runway' || r.t === 'taxiway' || !r.pts || !r.pts.length) return false;
+    const p0 = r.pts[0];
+    const distCenter = Math.hypot(p0[0], p0[1]);
+    if (r.t === 'track' || r.t === 'unclassified') return distCenter > 1500;
+    if ((r.t === 'residential' || r.t === 'service') && distCenter > 3300 && (r.w || 10) <= 10.2) return true;
+    return false;
+  }
+
+  /**
+   * Returns true if placing a bridge guardrail at (x, y) would collide with an adjacent lane
+   * or cross-street — prevents guardrails from EVER cutting across any drivable road!
+   */
+  isBridgeRailBlocked(x, y, ownerRoad) {
+    const segs = this._queryGrid(this.roadGrid, x, y, 8);
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (s.road === ownerRoad) continue;
+      const { distSq } = distToSegmentSq(x, y, s.ax, s.ay, s.bx, s.by);
+      const lim = s.halfW + 1.4;
+      if (distSq < lim * lim) return true;
+    }
+    return false;
+  }
+
   sampleRoad(x, y) {
     const segs = this._queryGrid(this.roadGrid, x, y, 28);
     let bestDistSq = Infinity;
     let onRoad = false;
     let onBridge = false;
+    let onGravel = false;
     let streetName = '';
     let speedLimit = 50;
     for (let i = 0; i < segs.length; i++) {
@@ -812,6 +841,7 @@ export class DynamicCityWorld {
       if (distSq <= s.halfW * s.halfW) {
         onRoad = true;
         if (s.bridge) onBridge = true;
+        if (s.gravel) onGravel = true;
       } else if (s.bridge && distSq <= (s.halfW + 1.0) * (s.halfW + 1.0)) {
         onBridge = true;
       }
@@ -824,6 +854,7 @@ export class DynamicCityWorld {
     return {
       onRoad,
       onBridge,
+      onGravel,
       streetName: streetName || 'Joensuu',
       speedLimit,
       distToRoad: Math.sqrt(bestDistSq),
@@ -1186,25 +1217,31 @@ export class DynamicCityWorld {
         const nx = -dy / len;
         const ny = dx / len;
 
-        // Left & right steel side-rail beams
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 1.05;
-        ctx.beginPath();
-        ctx.moveTo(a[0] + nx * half, a[1] + ny * half);
-        ctx.lineTo(b[0] + nx * half, b[1] + ny * half);
-        ctx.moveTo(a[0] - nx * half, a[1] - ny * half);
-        ctx.lineTo(b[0] - nx * half, b[1] - ny * half);
-        ctx.stroke();
+        // Left & right steel side-rail beams (ONLY on outer bridge edges — NEVER across adjacent lanes or intersections!)
+        for (const side of [-1, 1]) {
+          const rx1 = a[0] + nx * half * side;
+          const ry1 = a[1] + ny * half * side;
+          const rx2 = b[0] + nx * half * side;
+          const ry2 = b[1] + ny * half * side;
+          const mx = (rx1 + rx2) * 0.5;
+          const my = (ry1 + ry2) * 0.5;
+          if (this.isBridgeRailBlocked(mx, my, r) || this.isBridgeRailBlocked(rx1, ry1, r) || this.isBridgeRailBlocked(rx2, ry2, r)) {
+            continue;
+          }
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.moveTo(rx1, ry1);
+          ctx.lineTo(rx2, ry2);
+          ctx.stroke();
 
-        // Dark outer steel trim
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 0.55;
-        ctx.beginPath();
-        ctx.moveTo(a[0] + nx * (half + 0.6), a[1] + ny * (half + 0.6));
-        ctx.lineTo(b[0] + nx * (half + 0.6), b[1] + ny * (half + 0.6));
-        ctx.moveTo(a[0] - nx * (half + 0.6), a[1] - ny * (half + 0.6));
-        ctx.lineTo(b[0] - nx * (half + 0.6), b[1] - ny * (half + 0.6));
-        ctx.stroke();
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 0.55;
+          ctx.beginPath();
+          ctx.moveTo(a[0] + nx * (half + 0.6) * side, a[1] + ny * (half + 0.6) * side);
+          ctx.lineTo(b[0] + nx * (half + 0.6) * side, b[1] + ny * (half + 0.6) * side);
+          ctx.stroke();
+        }
 
         // Steel expansion joints at bridge deck transitions (gives unmistakable bridge feel!)
         if (i === 0 || i === pts.length - 2) {
@@ -1229,24 +1266,44 @@ export class DynamicCityWorld {
     for (const r of list) {
       const w = this._getRoadWidth(r);
       this._tracePolyline(ctx, r.pts);
-      ctx.strokeStyle = isBridge ? P.bridgeRail : r.t === 'runway' ? '#64748b' : P.roadEdge;
+      ctx.strokeStyle = isBridge
+        ? P.bridgeRail
+        : r.t === 'runway'
+        ? '#64748b'
+        : r._gravel
+        ? '#53412f'
+        : P.roadEdge;
       ctx.lineWidth = w + (isBridge ? 3.2 : 2.6);
       ctx.stroke();
     }
     for (const r of list) {
       const w = this._getRoadWidth(r);
       this._tracePolyline(ctx, r.pts);
-      ctx.strokeStyle = isBridge ? P.bridgeDeck : r.t === 'runway' ? '#252b36' : P.roadAsphalt;
+      ctx.strokeStyle = isBridge
+        ? P.bridgeDeck
+        : r.t === 'runway'
+        ? '#252b36'
+        : r._gravel
+        ? '#7d654a'
+        : P.roadAsphalt;
       ctx.lineWidth = w;
       ctx.stroke();
     }
-    // Crisp lane divider lines (streets)
+    // Crisp lane divider lines (asphalt streets only — gravel roads get subtle earthy center crown!)
     ctx.save();
     ctx.setLineDash([5.0, 6.0]);
     ctx.strokeStyle = P.roadCenterLine;
     ctx.lineWidth = 0.55;
     for (const r of list) {
-      if (r.w < 9.5 || r.t === 'runway' || r.t === 'taxiway') continue;
+      if (r._gravel || r.w < 9.5 || r.t === 'runway' || r.t === 'taxiway') continue;
+      this._tracePolyline(ctx, r.pts);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(214, 185, 146, 0.28)';
+    ctx.lineWidth = 2.0;
+    for (const r of list) {
+      if (!r._gravel) continue;
       this._tracePolyline(ctx, r.pts);
       ctx.stroke();
     }

@@ -353,6 +353,9 @@ export class Renderer {
     };
 
     this._drawBridges3D(ctx, world, minX, minY, maxX, maxY, proj);
+    if (track && track.forestTrees && track.forestTrees.length) {
+      this._drawForestTrees3D(ctx, track.forestTrees, minX, minY, maxX, maxY, proj);
+    }
     this._drawScene3D(ctx, world, cars, minX, minY, maxX, maxY, proj, focusCar, timeSec);
     drawSpecialLandmarks3D(
       ctx,
@@ -498,6 +501,17 @@ export class Renderer {
           const bx = b[0] + nx * half * side;
           const by = b[1] + ny * half * side;
 
+          // NEVER draw a 3D bridge guardrail across an adjacent dual-carriageway lane or intersection!
+          const mx = (ax + bx) * 0.5;
+          const my = (ay + by) * 0.5;
+          if (
+            world.isBridgeRailBlocked(mx, my, r) ||
+            world.isBridgeRailBlocked(ax, ay, r) ||
+            world.isBridgeRailBlocked(bx, by, r)
+          ) {
+            continue;
+          }
+
           const aBot = this._worldToScreen(ax, ay, 0, proj);
           const bBot = this._worldToScreen(bx, by, 0, proj);
           if (
@@ -576,6 +590,71 @@ export class Renderer {
     ctx.restore();
   }
 
+  /**
+   * Lush 3D Finnish spruce/pine forest trees lining countryside gravel rally tracks!
+   */
+  _drawForestTrees3D(ctx, trees, minX, minY, maxX, maxY, proj) {
+    const vp = proj.vp;
+    const treeShades = [
+      ['#14532d', '#166534', '#22c55e'],
+      ['#1e4620', '#2d5a27', '#3f7d36'],
+      ['#0f3d2e', '#155e42', '#1f7a57'],
+    ];
+    for (let i = 0; i < trees.length; i++) {
+      const tr = trees[i];
+      if (tr.x < minX - 24 || tr.x > maxX + 24 || tr.y < minY - 24 || tr.y > maxY + 24) continue;
+      const base = this._worldToScreen(tr.x, tr.y, 0, proj);
+      if (base.x < vp.x - 40 || base.x > vp.x + vp.w + 40 || base.y < vp.y - 40 || base.y > vp.y + vp.h + 50) continue;
+
+      const rad = Math.max(4.5, tr.r * proj.zoom);
+      const pal = treeShades[tr.shade % treeShades.length];
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(base.x + rad * 0.45, base.y + rad * 0.3, rad * 1.05, rad * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!proj.isChase) {
+        ctx.fillStyle = pal[1];
+        ctx.beginPath();
+        ctx.arc(base.x, base.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = pal[2];
+        ctx.beginPath();
+        ctx.arc(base.x - rad * 0.2, base.y - rad * 0.2, rad * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+
+      // Brown trunk + 3 tiered evergreen spruce cones!
+      const trunkTop = this._worldToScreen(tr.x, tr.y, tr.h * 0.28, proj);
+      ctx.strokeStyle = '#5c3a21';
+      ctx.lineWidth = Math.max(2.2, proj.zoom * 0.35);
+      ctx.beginPath();
+      ctx.moveTo(base.x, base.y);
+      ctx.lineTo(trunkTop.x, trunkTop.y);
+      ctx.stroke();
+
+      const tiers = [
+        { z0: tr.h * 0.2, z1: tr.h * 0.62, w: rad * 1.15, col: pal[0] },
+        { z0: tr.h * 0.44, z1: tr.h * 0.84, w: rad * 0.86, col: pal[1] },
+        { z0: tr.h * 0.68, z1: tr.h * 1.05, w: rad * 0.56, col: pal[2] },
+      ];
+      for (const ti of tiers) {
+        const bP = this._worldToScreen(tr.x, tr.y, ti.z0, proj);
+        const tP = this._worldToScreen(tr.x, tr.y, ti.z1, proj);
+        ctx.fillStyle = ti.col;
+        ctx.beginPath();
+        ctx.moveTo(bP.x - ti.w, bP.y);
+        ctx.lineTo(tP.x, tP.y);
+        ctx.lineTo(bP.x + ti.w, bP.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
   _drawScene3D(ctx, world, cars, minX, minY, maxX, maxY, proj, focusCar, timeSec) {
     const visibleBldgs = world.getVisibleBuildings(minX, minY, maxX, maxY);
     const isChase = proj.isChase;
@@ -645,13 +724,28 @@ export class Renderer {
    * upright rear hatch with twin center exhaust tips, and 3D bridge-fall Z support!
    */
   _drawCar3D(ctx, car, proj) {
-    const L = CONFIG.CAR_LENGTH;
-    const W = CONFIG.CAR_WIDTH;
+    const bType = car.bodyType || (car.role === 'police' ? 'police_van' : 'mini');
+    const isMini = bType === 'mini';
+    const isPolice = car.role === 'police';
+    // Distinct vehicle dimensions: traffic Sedans, Wagons, SUVs, Vans, Pickups & Finnish Police Vans look clearly different from your Mini!
+    const L =
+      bType === 'van' || bType === 'police_van'
+        ? CONFIG.CAR_LENGTH * 1.26
+        : bType === 'wagon' || bType === 'pickup'
+        ? CONFIG.CAR_LENGTH * 1.2
+        : bType === 'sedan'
+        ? CONFIG.CAR_LENGTH * 1.16
+        : bType === 'suv'
+        ? CONFIG.CAR_LENGTH * 1.14
+        : CONFIG.CAR_LENGTH;
+    const W =
+      bType === 'van' || bType === 'police_van' || bType === 'suv'
+        ? CONFIG.CAR_WIDTH * 1.08
+        : CONFIG.CAR_WIDTH;
     const cos = Math.cos(car.angle);
     const sin = Math.sin(car.angle);
-    const isPolice = car.role === 'police';
     const braking = car.input.throttle < 0 || car.input.drift;
-    const roofCol = isPolice ? '#f8fafc' : car.color.roof || '#f8fafc';
+    const roofCol = isPolice ? '#f8fafc' : isMini ? car.color.roof || '#f8fafc' : car.color.body;
     const zOff = (car.fallZ || 0) + (car.jumpZ || 0);
 
     const pt = (lx, ly, lz) => {
@@ -765,7 +859,7 @@ export class Renderer {
     );
 
     // Classic Mini Cooper Bonnet Stripes / Center Viper Stripe / Hot-Rod Flames!
-    const stripeStyle = car.upgrades?.tuning?.stripe || 'twin';
+    const stripeStyle = car.upgrades?.tuning?.stripe || (car.role === 'ai' ? 'twin' : 'none');
     if (isPolice) {
       drawQuad(pt(L * 0.5, -W * 0.47, 1.29), pt(L * 0.5, W * 0.47, 1.29), pt(L * 0.2, W * 0.47, 1.29), pt(L * 0.2, -W * 0.47, 1.29), '#1d4ed8');
       drawQuad(pt(-L * 0.28, -W * 0.47, 1.29), pt(-L * 0.28, W * 0.47, 1.29), pt(-L * 0.5, W * 0.47, 1.29), pt(-L * 0.5, -W * 0.47, 1.29), '#1d4ed8');
@@ -815,27 +909,66 @@ export class Renderer {
       ctx.fill();
     }
 
-    // 5. Iconic Mini Cooper Upright Hatchback Greenhouse + CONTRAST FLAT FLOATING ROOF!
+    // 5. Distinct Greenhouse & Roof Silhouette per Vehicle Type (Mini vs Sedan / Wagon / SUV / Van / Pickup / Police Van!)
+    const cabFrontBase = bType === 'van' || bType === 'police_van' ? L * 0.38 : L * 0.18;
+    const cabFrontTop = bType === 'van' || bType === 'police_van' ? L * 0.28 : L * 0.04;
+    const cabRearBase =
+      bType === 'van' || bType === 'police_van'
+        ? -L * 0.49
+        : bType === 'wagon' || bType === 'suv'
+        ? -L * 0.46
+        : bType === 'pickup'
+        ? -L * 0.08
+        : bType === 'sedan'
+        ? -L * 0.24
+        : -L * 0.44;
+    const cabRearTop =
+      bType === 'van' || bType === 'police_van'
+        ? -L * 0.47
+        : bType === 'wagon' || bType === 'suv'
+        ? -L * 0.41
+        : bType === 'pickup'
+        ? -L * 0.1
+        : bType === 'sedan'
+        ? -L * 0.2
+        : -L * 0.36;
+    const cabZTop =
+      bType === 'van' || bType === 'police_van'
+        ? 2.74
+        : bType === 'suv'
+        ? 2.52
+        : bType === 'pickup'
+        ? 2.36
+        : 2.24;
+
     const cabBase = [
-      [L * 0.18, -W * 0.44],
-      [L * 0.18, W * 0.44],
-      [-L * 0.44, W * 0.44],
-      [-L * 0.44, -W * 0.44],
+      [cabFrontBase, -W * 0.44],
+      [cabFrontBase, W * 0.44],
+      [cabRearBase, W * 0.44],
+      [cabRearBase, -W * 0.44],
     ].map(([lx, ly]) => pt(lx, ly, 1.28));
 
     const cabTop = [
-      [L * 0.04, -W * 0.39],
-      [L * 0.04, W * 0.39],
-      [-L * 0.36, W * 0.39],
-      [-L * 0.36, -W * 0.39],
-    ].map(([lx, ly]) => pt(lx, ly, 2.24));
+      [cabFrontTop, -W * 0.4],
+      [cabFrontTop, W * 0.4],
+      [cabRearTop, W * 0.4],
+      [cabRearTop, -W * 0.4],
+    ].map(([lx, ly]) => pt(lx, ly, cabZTop));
 
-    const glassColors = [
-      'rgba(125, 211, 252, 0.74)',
-      'rgba(15, 23, 42, 0.9)',
-      'rgba(30, 41, 59, 0.88)',
-      'rgba(15, 23, 42, 0.9)',
-    ];
+    const isBoxyVan = bType === 'van' || bType === 'police_van';
+    const glassColors = isBoxyVan
+      ? [
+          'rgba(125, 211, 252, 0.78)',
+          isPolice ? '#f8fafc' : bodyCol,
+          isPolice ? '#1d4ed8' : darkCol,
+          isPolice ? '#f8fafc' : bodyCol,
+        ]
+      : [
+          'rgba(125, 211, 252, 0.74)',
+          'rgba(15, 23, 42, 0.9)',
+          'rgba(30, 41, 59, 0.88)',
+          'rgba(15, 23, 42, 0.9)',
+        ];
     const cabFaces = [];
     for (let k = 0; k < 4; k++) {
       const nk = (k + 1) % 4;
@@ -846,9 +979,22 @@ export class Renderer {
       drawQuad(cabBase[f.k], cabBase[f.nk], cabTop[f.nk], cabTop[f.k], glassColors[f.k], '#090d14', 0.95);
     }
 
+    // Open dark cargo bed on Pickup trucks!
+    if (bType === 'pickup') {
+      drawQuad(
+        pt(-L * 0.11, -W * 0.4, 1.3),
+        pt(-L * 0.11, W * 0.4, 1.3),
+        pt(-L * 0.47, W * 0.4, 1.3),
+        pt(-L * 0.47, -W * 0.4, 1.3),
+        '#111827',
+        '#475569',
+        1.0
+      );
+    }
+
     // Contrast FLAT FLOATING MINI ROOF (Solid, Checkered Flag Roof, or Viper Center Stripe!)
     drawQuad(cabTop[0], cabTop[1], cabTop[2], cabTop[3], roofCol, 'rgba(15, 23, 42, 0.45)', 1.1);
-    if (!isPolice && stripeStyle === 'checkered') {
+    if (!isPolice && isMini && stripeStyle === 'checkered') {
       // Iconic Mini Cooper Black & White Checkered Flag Roof!
       for (let rx = 0; rx < 3; rx++) {
         for (let ry = 0; ry < 3; ry++) {
@@ -1541,20 +1687,35 @@ export class Renderer {
   _drawTrackOverlay(ctx, track, focusCar, timeSec) {
     const pts = track.points;
     if (!pts.length) return;
+    const isGravel = track.surface === 'gravel';
 
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.closePath();
-    ctx.strokeStyle = CONFIG.PALETTE.trackGlow;
-    ctx.lineWidth = 18.0;
     ctx.lineJoin = 'round';
-    ctx.stroke();
+
+    if (isGravel) {
+      // Authentic Finnish Gravel & Forest Rally road deck!
+      ctx.strokeStyle = '#53412f';
+      ctx.lineWidth = 22.5;
+      ctx.stroke();
+      ctx.strokeStyle = '#8a6f50';
+      ctx.lineWidth = 19.0;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(218, 190, 148, 0.35)';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = CONFIG.PALETTE.trackGlow;
+      ctx.lineWidth = 18.0;
+      ctx.stroke();
+    }
 
     const pulse = (timeSec * 2.5) % 1;
-    ctx.strokeStyle = 'rgba(34, 211, 238, 0.58)';
-    ctx.lineWidth = 0.75;
+    ctx.strokeStyle = isGravel ? 'rgba(250, 204, 21, 0.72)' : 'rgba(34, 211, 238, 0.58)';
+    ctx.lineWidth = 0.85;
     for (let i = 4; i < pts.length; i += 10) {
       const pt = pts[i];
       ctx.save();
@@ -1817,10 +1978,20 @@ export class Renderer {
         ctx.arc(c.x, c.y, dotR * 1.85, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-      } else {
-        ctx.fillStyle = c.role === 'traffic' ? (c.isSportRacer ? '#fbbf24' : 'rgba(203,213,225,0.65)') : c.color.body;
+      } else if (c.role === 'ai') {
+        // Bold, high-contrast Race Rival dots with crisp dark + white outline on minimap!
+        const rDot = Math.max(dotR * 2.15, span * 0.025);
+        ctx.fillStyle = c.color?.body || '#ff4d4d';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(4, rDot * 0.28);
         ctx.beginPath();
-        ctx.arc(c.x, c.y, c.role === 'traffic' ? (c.isSportRacer ? dotR * 1.15 : dotR * 0.85) : dotR * 1.45, 0, Math.PI * 2);
+        ctx.arc(c.x, c.y, rDot, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = c.isSportRacer ? '#fbbf24' : 'rgba(203,213,225,0.65)';
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.isSportRacer ? dotR * 1.15 : dotR * 0.85, 0, Math.PI * 2);
         ctx.fill();
       }
     }

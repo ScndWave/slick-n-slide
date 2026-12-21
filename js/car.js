@@ -14,6 +14,7 @@ export class Car {
     this.id = opts.id;
     this.name = opts.name || 'Pelaaja';
     this.role = opts.role || 'player'; // 'player' | 'ai' | 'traffic' | 'police'
+    this.bodyType = opts.bodyType || (this.role === 'police' ? 'police_van' : 'mini');
     this.color =
       this.role === 'police'
         ? CONFIG.POLICE_COLOR
@@ -73,6 +74,9 @@ export class Car {
     // Surface & road rules state
     this.onRoad = true;
     this.onBridge = false;
+    this.onGravel = false;
+    this.forceGravel = false;
+    this.brakeStopHold = 0;
     this.streetName = 'Joensuu';
     this.speedLimit = 50;
 
@@ -83,6 +87,7 @@ export class Car {
     // Race progress
     this.lap = 1;
     this.nextCheckpoint = 1;
+    this.lapProgress = 0;
     this.totalProgress = 0;
     this.finished = false;
     this.finishTime = 0;
@@ -289,6 +294,7 @@ export class Car {
     this.wasOnBridge = this.onBridge;
     this.onRoad = surf.onRoad || inPilkko || inAirport;
     this.onBridge = surf.onBridge;
+    this.onGravel = !inPilkko && !inAirport && !this.onBridge && (this.forceGravel || !!surf.onGravel);
     if (inPilkko) {
       this.streetName = 'Pilkon Citymarket (Parkki)';
       this.speedLimit = 40;
@@ -340,10 +346,10 @@ export class Car {
       const speedNow = Math.hypot(this.vx, this.vy);
 
       const isHandbrakeTurn =
-        !isTraffic && throttle < -0.1 && speedNow > 5.0 && vFwd > -1.5 && Math.abs(steer) > 0.15;
+        !isTraffic && throttle < -0.1 && vFwd > 5.5 && Math.abs(steer) > 0.15;
       const absSlip = Math.abs(vLat);
       if ((drift || isHandbrakeTurn) && speedNow > 8) {
-        this.driftHoldTimer = isHandbrakeTurn ? Math.max(this.driftHoldTimer, 0.34) : CONFIG.DRIFT_HOLD_TIME;
+        this.driftHoldTimer = isHandbrakeTurn ? Math.max(this.driftHoldTimer, 0.28) : CONFIG.DRIFT_HOLD_TIME;
       } else if (this.driftHoldTimer > 0) {
         if (throttle > 0.2 && absSlip > 3.2 && speedNow > 10) {
           this.driftHoldTimer = Math.max(this.driftHoldTimer - dt * 0.42, 0.22);
@@ -357,9 +363,10 @@ export class Car {
 
       const speedFactor = Math.min(1, speedNow / 5.2);
       const reverseSign = isHandbrakeTurn ? 1 : vFwd >= -0.8 ? 1 : -1;
+      const suspMult = u?.steerMult || 1.0;
       const baseSteerRate = activeDrift
-        ? CONFIG.DRIFT_STEER_RATE * (u ? u.driftSteerMult : 1.0)
-        : CONFIG.STEER_RATE * (u ? 1 + (u.levels?.tires || 0) * 0.03 : 1.0);
+        ? CONFIG.DRIFT_STEER_RATE * (u ? u.driftSteerMult : 1.0) * suspMult
+        : CONFIG.STEER_RATE * suspMult;
       const maxSteerRate = isHandbrakeTurn
         ? baseSteerRate * (CONFIG.HANDBRAKE_STEER_MULT || 1.48)
         : baseSteerRate;
@@ -404,26 +411,40 @@ export class Car {
         : CONFIG.ACCEL *
           (u ? u.accelMult : 1.0) *
           (this.turboTimer > 0 ? 1.48 : activeDrift ? CONFIG.DRIFT_THRUST_BOOST : 1.0);
+      const brakeMult = u?.brakeMult || 1.0;
 
       if (throttle > 0) {
-        if (vFwd < -1) vFwd += CONFIG.BRAKE_DECEL * dt;
+        this.brakeStopHold = 0;
+        if (vFwd < -0.6) vFwd = Math.min(0, vFwd + CONFIG.BRAKE_DECEL * brakeMult * dt);
         else vFwd += throttle * accel * dt;
       } else if (throttle < 0) {
-        if (isHandbrakeTurn) {
-          // Handbrake-style rear-lock: scrubs forward speed cleanly without ever reversing mid-hairpin!
-          if (vFwd > 2.0) vFwd = Math.max(2.0, vFwd - CONFIG.BRAKE_DECEL * 0.65 * dt);
-        } else if (vFwd > 1) {
-          vFwd -= CONFIG.BRAKE_DECEL * dt;
+        if (vFwd > 0.6) {
+          // Smooth, jitter-free braking straight down to 0 (handbrake-style rear lock while steering at speed!)
+          const decel = CONFIG.BRAKE_DECEL * brakeMult * (isHandbrakeTurn ? 0.78 : 1.08);
+          vFwd = Math.max(0, vFwd - decel * dt);
+          this.brakeStopHold = 0;
+        } else if (vFwd >= -0.6 && this.brakeStopHold < 0.22) {
+          // Crisp dead-stop pause before smoothly engaging reverse — eliminates ALL brake jerking!
+          vFwd = 0;
+          vLat *= Math.max(0, 1 - 14 * dt);
+          this.brakeStopHold += dt;
         } else {
-          vFwd += throttle * (accel * 0.65) * dt;
+          // Smooth reverse after coming to a full stop
+          vFwd += throttle * (accel * 0.62) * dt;
         }
+      } else {
+        this.brakeStopHold = 0;
       }
 
       if (this.turboTimer > 0 && !isTraffic) {
         vFwd += 15 * dt;
       }
 
-      const baseDrag = this.onRoad ? CONFIG.COAST_DRAG : CONFIG.OFFROAD_DRAG;
+      const baseDrag = this.onRoad
+        ? this.onGravel
+          ? CONFIG.COAST_DRAG * 1.22
+          : CONFIG.COAST_DRAG
+        : CONFIG.OFFROAD_DRAG;
       const keepSpeed = Math.max(0.02, CONFIG.DRIFT_SPEED_KEEP - (u ? u.driftKeepBonus : 0));
       const driftDrag = drift && throttle <= 0 ? 0.85 : drift ? keepSpeed : 0;
       vFwd *= Math.max(0, 1 - (baseDrag + driftDrag) * dt);
@@ -444,10 +465,10 @@ export class Car {
       } else if (activeDrift) {
         latGrip = CONFIG.DRIFT_LATERAL;
       } else if (Math.abs(steer) > 0.6 && speedNow > 22 && !isTraffic) {
-        // Keep tight, predictable cornering bite in normal turns (much less understeer!)
         latGrip = CONFIG.GRIP_LATERAL * 0.78;
       }
-      if (!this.onRoad) latGrip *= 0.65;
+      if (!this.onRoad) latGrip *= 0.62;
+      else if (this.onGravel) latGrip *= 0.74;
 
       vLat *= Math.max(0, 1 - latGrip * dt);
 
@@ -531,22 +552,30 @@ export class Car {
         wheels.left.y - this.prevRearLeft.y
       );
       if (dist > 0.22 && dist < 8) {
-        const skidColor = isOilSlip ? '#05070a' : this.onRoad ? '#0b0e13' : '#2a2216';
+        const skidColor = isOilSlip
+          ? '#05070a'
+          : this.onGravel || !this.onRoad
+          ? '#4a3826'
+          : '#0b0e13';
         const alpha = 0.22 + this.driftAmount * 0.44;
         particles.addSkid(this.prevRearLeft.x, this.prevRearLeft.y, wheels.left.x, wheels.left.y, alpha, skidColor);
         particles.addSkid(this.prevRearRight.x, this.prevRearRight.y, wheels.right.x, wheels.right.y, alpha, skidColor);
       }
-      if (Math.random() < this.driftAmount * 0.72) {
+      if (Math.random() < this.driftAmount * 0.78) {
         const w = Math.random() < 0.5 ? wheels.left : wheels.right;
         particles.spawnSmoke(
           w.x,
           w.y,
           -this.vx * 0.14,
           -this.vy * 0.14,
-          0.6 + this.driftAmount * 0.6,
-          this.onRoad ? 'rgba(226, 232, 240, 0.48)' : 'rgba(130, 110, 75, 0.45)'
+          0.65 + this.driftAmount * 0.65,
+          this.onGravel || !this.onRoad ? 'rgba(176, 142, 102, 0.58)' : 'rgba(226, 232, 240, 0.48)'
         );
       }
+    } else if (this.onGravel && this.speed > 10 && Math.random() < 0.45) {
+      // Rooster-tail gravel dust cloud even while driving straight on dirt/forest roads!
+      const w = Math.random() < 0.5 ? wheels.left : wheels.right;
+      particles.spawnSmoke(w.x, w.y, -this.vx * 0.12, -this.vy * 0.12, 0.75, 'rgba(168, 134, 96, 0.48)');
     }
 
     if (this.turboTimer > 0 && Math.random() < 0.85) {

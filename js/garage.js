@@ -1,98 +1,164 @@
 /**
- * Persistent Coin Economy, Garage Upgrades, 50%-Cost Downgrades & Visual Car Tuning!
- * - Upgrades: Moottori, Sladirenkaat, Nitro/Turbo, Aseet & Panssari (Lv 0..5)
- * - Downgrades: Remove 1 level for 50% of that level's upgrade price!
- * - Visual Tuning: Body Paints, Racing Stripes (incl. Checkered Roof & Flames!), Custom Rims!
+ * Deep Persistent Coin Economy, 60-Step Garage Progression (6 Categories × 10 Levels),
+ * 50%-Cost Downgrades, Fully Paid Visual Tuning (Paints, Stripes, Rims) & Unlockable Tracks!
  */
 
-const SAVE_KEY = 'slick_joensuu_garage_v1';
+const SAVE_KEY = 'slick_joensuu_garage_v2';
+const LEGACY_KEY = 'slick_joensuu_garage_v1';
+
+export const MAX_UPGRADE_LEVEL = 10;
 
 export const UPGRADE_DEFS = [
   {
     id: 'engine',
     icon: '⚡',
     name: 'Moottori',
-    desc: 'Enemmän kiihtyvyyttä ja huippunopeutta',
-    costs: [250, 550, 1100, 2100, 3600],
+    desc: 'Huippunopeus & moottoriteho (10 tasoa)',
+    costs: [250, 500, 900, 1450, 2200, 3200, 4600, 6400, 8800, 12000],
     partNames: [
       'Vakio 1.3L',
+      'K&N Sporttisuodatin',
       'Cooper S -ilmanotto',
       'Krominen sportti-imu',
+      'Kireä nokka-akseli',
       'Remmiahdin (Supercharger)',
+      'Takomännät + ECU Stage 2',
       'Tuplaturbo + Intercooler',
-      'JCW V8 Blower (MAX)',
+      'WRC Rally-moottori',
+      'JCW V8 Blower',
+      'PRO Group-B Hirviö (MAX)',
     ],
-    statText: (lv) => `+${Math.round(lv * 4.5)}% huiput • +${Math.round(lv * 7.5)}% kiihtyvyys`,
+    statText: (lv) => `+${(lv * 3.2).toFixed(1)}% huiput • +${(lv * 3.5).toFixed(0)}% teho`,
+  },
+  {
+    id: 'gearbox',
+    icon: '⚙️',
+    name: 'Vaihteisto',
+    desc: 'Räjähtävä kiihtyvyys & mutkasta ulostulo',
+    costs: [250, 520, 920, 1500, 2250, 3300, 4700, 6500, 8900, 12200],
+    partNames: [
+      'Vakio 4-lovinen',
+      'Lyhyt vaihdeväli',
+      '5-vaihteinen Sport',
+      'Kevyt vauhtipyörä',
+      'Lukkotasoituspyörästö (LSD)',
+      'Tiheä rallivälitys',
+      '6-vaihteinen Close-Ratio',
+      'Sekventiaalinen rallilaatikko',
+      'Hiilikuitukytkin',
+      'WRC Suorakytkentä',
+      'F1 Paddle-Shift PRO (MAX)',
+    ],
+    statText: (lv) => `+${(lv * 4.5).toFixed(0)}% kiihtyvyys`,
   },
   {
     id: 'tires',
     icon: '🛞',
     name: 'Sladirenkaat',
-    desc: 'Hallitumpi sivuluisu & parempi sladi-tuotto',
-    costs: [250, 550, 1100, 2100, 3600],
+    desc: 'Hallitumpi sivuluisu, pito & sladi-tuotto',
+    costs: [260, 540, 950, 1550, 2300, 3400, 4800, 6600, 9000, 12400],
     partNames: [
-      'Vakio peltivanteet',
-      '5-puolaiset aluvanteet',
-      'Matalaprofiili Sport-kumit',
-      'Kultaiset rallivanteet + Brembo',
+      'Vakio kesärenkaat',
+      'Sport-kumiseos',
+      'Matalaprofiili 17"',
+      'Levennetyt takarenkaat',
+      'Rallisorarenkaat',
+      'Semi-Slick katukumit',
       'Leveät lokasuojalevikkeet',
-      'Drift Slick PRO -renkaat (MAX)',
+      'Kevlar-runko Drift-kumit',
+      'WRC Pehmeä seos',
+      'Formula Drift PRO',
+      'Slick & Gravel Master (MAX)',
     ],
-    statText: (lv) => `${(1 + lv * 0.16).toFixed(2)}× sladi-tuotto • +${lv * 5}% ohjaus`,
+    statText: (lv) => `${(1 + lv * 0.1).toFixed(1)}× sladi-tuotto • +${(lv * 3).toFixed(0)}% sladituntuma`,
+  },
+  {
+    id: 'brakes',
+    icon: '🛑',
+    name: 'Jarrut & Alusta',
+    desc: 'Nopeampi pysähtyminen, käsijarru & terävä ohjaus',
+    costs: [240, 480, 860, 1400, 2100, 3100, 4400, 6100, 8400, 11500],
+    partNames: [
+      'Vakio rumpujarrut',
+      'Jäähdytetyt etulevyt',
+      'Madallusjouset',
+      'Brembo Sport-satulat',
+      'Hydraulinen käsijarru',
+      'Säädettävä Coilover-alusta',
+      'Poikkituet & puslat',
+      'Rei\'itetyt kisalevyt',
+      'WRC Sorajousitus',
+      'Hiilikeraamiset jarrut',
+      'Rally-Spec Alusta PRO (MAX)',
+    ],
+    statText: (lv) => `+${(lv * 5).toFixed(0)}% jarrutus • +${(lv * 2.5).toFixed(0)}% kääntyvyys`,
   },
   {
     id: 'turbo',
     icon: '🔥',
     name: 'Nitro / Turbo',
     desc: 'Nopeampi lataus, GT-siipi & rajumpi boost',
-    costs: [300, 650, 1250, 2350, 4000],
+    costs: [320, 620, 1050, 1700, 2550, 3700, 5200, 7200, 9800, 13500],
     partNames: [
       'Vakio pakoputki',
+      'Sport-takavaimennin',
       'Tuplaputki + kattolippa',
+      'Paineistettu Turbo-kit',
       'Sport-diffuusori & liekkiputki',
+      'Antilag-paukkujärjestelmä',
       'Hiilikuituinen GT-takasiipi',
       'Iso Time-Attack -siipi',
-      'NOS-pullot + Sininen Jälkipoltin (MAX)',
+      'Tupla-NOS -pullot',
+      'Sininen Jälkipoltin',
+      'Hyper-Nitro Boost (MAX)',
     ],
-    statText: (lv) => `+${lv * 14}% kesto • +${lv * 4}% turbohuiput`,
+    statText: (lv) => `+${lv * 8}% kesto • +${(lv * 2.5).toFixed(0)}% turbohuiput`,
   },
   {
     id: 'armor',
     icon: '🛡️',
     name: 'Aseet & Panssari',
-    desc: 'Rallipuskuri, lisävalot, aseet & kolhusuoja',
-    costs: [300, 650, 1250, 2350, 4000],
+    desc: 'Rallipuskuri, kestävämpi kori, aseet & kolhusuoja',
+    costs: [300, 600, 1020, 1650, 2450, 3550, 5000, 6900, 9400, 13000],
     partNames: [
       'Vakio puskuri',
       'Keltaiset rallilisävalot',
+      'Pohjapanssari (sora)',
       'Teräksinen karjarauta (Bullbar)',
-      'Vahvistetut kylkipanssarit',
+      'Vahvistettu turvakaari',
+      'Kylkipanssarit + helmat',
       '4× Rallivalot + Kattoteline',
-      'Rally-Raid Panssari + Ohjusputket (MAX)',
+      'Puhkeamattomat Runflat-renkaat',
+      'Titaanipuskuri + Lisäaseet',
+      'Rally-Raid Panssari',
+      'Juggernaut Ohjus-Mini (MAX)',
     ],
-    statText: (lv) => `+${Math.ceil(lv / 2)} aseet • -${lv * 10}% kolhuhidastus`,
+    statText: (lv) => `+${Math.ceil(lv / 3)} aseet • -${Math.min(55, lv * 5.5).toFixed(0)}% vauriot`,
   },
 ];
 
+// ALL stripes cost coins except clean stock ('none')!
 export const STRIPE_DEFS = [
-  { id: 'twin', name: 'Klassiset tuplaraidat', cost: 0, icon: '║' },
-  { id: 'none', name: 'Ei raitoja (Clean)', cost: 0, icon: '⬜' },
-  { id: 'center', name: 'Viper-keskiraita', cost: 160, icon: '┃' },
-  { id: 'checkered', name: 'Ruutulippukatto', cost: 340, icon: '🏁' },
-  { id: 'flames', name: 'Hot-Rod Liekit', cost: 580, icon: '🔥' },
+  { id: 'none', name: 'Vakio (Ei raitoja)', cost: 0, icon: '⬜' },
+  { id: 'twin', name: 'Klassiset tuplaraidat', cost: 280, icon: '║' },
+  { id: 'center', name: 'Viper-keskiraita', cost: 520, icon: '┃' },
+  { id: 'checkered', name: 'Ruutulippukatto', cost: 980, icon: '🏁' },
+  { id: 'flames', name: 'Hot-Rod Liekit', cost: 1750, icon: '🔥' },
 ];
 
+// ALL aftermarket rims cost coins except stock steelies ('stock')!
 export const RIM_DEFS = [
-  { id: 'stock', name: 'Vakio Hopea', cost: 0, color: '#cbd5e1', spokes: 5 },
-  { id: 'black', name: 'Musta Sport 5-puola', cost: 200, color: '#334155', spokes: 5 },
-  { id: 'gold', name: 'Kultainen Ralli (OZ)', cost: 440, color: '#facc15', spokes: 6 },
-  { id: 'chrome', name: 'Kromi Deep-Dish', cost: 720, color: '#f8fafc', spokes: 8 },
-  { id: 'cyan', name: 'Neon-Turkoosi Drift', cost: 1050, color: '#22d3ee', spokes: 6 },
+  { id: 'stock', name: 'Vakio peltivanne', cost: 0, color: '#94a3b8', spokes: 4 },
+  { id: 'black', name: 'Musta Sport 5-puola', cost: 350, color: '#334155', spokes: 5 },
+  { id: 'gold', name: 'Kultainen Ralli (OZ)', cost: 720, color: '#facc15', spokes: 6 },
+  { id: 'chrome', name: 'Kromi Deep-Dish', cost: 1350, color: '#f8fafc', spokes: 8 },
+  { id: 'cyan', name: 'Neon-Turkoosi Drift', cost: 2200, color: '#22d3ee', spokes: 6 },
 ];
 
-export const PAINT_UNLOCK_COSTS = [0, 0, 0, 0, 0, 0, 380, 720, 1080];
+// ALL paints cost coins except default starter paint #0 (Chili Red)!
+export const PAINT_UNLOCK_COSTS = [0, 320, 480, 680, 920, 1250, 1680, 2250, 2950];
 
-export const MAX_UPGRADE_LEVEL = 5;
+export const DEFAULT_UNLOCKED_TRACKS = ['torikierros', 'marjala-sprint'];
 
 export class GarageProgression {
   constructor() {
@@ -101,25 +167,29 @@ export class GarageProgression {
     this.sessionCoins = 0;
     this.upgrades = {
       engine: 0,
+      gearbox: 0,
       tires: 0,
+      brakes: 0,
       turbo: 0,
       armor: 0,
     };
     this.tuning = {
-      stripe: 'twin',
+      stripe: 'none',
       rim: 'stock',
-      ownedStripes: ['twin', 'none'],
+      ownedStripes: ['none'],
       ownedRims: ['stock'],
-      ownedPaints: [0, 1, 2, 3, 4, 5],
+      ownedPaints: [0],
     };
+    this.unlockedTracks = [...DEFAULT_UNLOCKED_TRACKS];
     this._load();
   }
 
   _load() {
     try {
       if (typeof localStorage === 'undefined') return;
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_KEY);
       if (!raw) return;
+      const isLegacy = !localStorage.getItem(SAVE_KEY);
       const data = JSON.parse(raw);
       if (typeof data.coins === 'number' && isFinite(data.coins)) {
         this.coins = Math.max(0, Math.floor(data.coins));
@@ -136,18 +206,37 @@ export class GarageProgression {
         }
       }
       if (data.tuning && typeof data.tuning === 'object') {
-        if (typeof data.tuning.stripe === 'string') this.tuning.stripe = data.tuning.stripe;
-        if (typeof data.tuning.rim === 'string') this.tuning.rim = data.tuning.rim;
-        if (Array.isArray(data.tuning.ownedStripes)) {
-          this.tuning.ownedStripes = Array.from(new Set(['twin', 'none', ...data.tuning.ownedStripes]));
-        }
-        if (Array.isArray(data.tuning.ownedRims)) {
-          this.tuning.ownedRims = Array.from(new Set(['stock', ...data.tuning.ownedRims]));
-        }
-        if (Array.isArray(data.tuning.ownedPaints)) {
-          this.tuning.ownedPaints = Array.from(new Set([0, 1, 2, 3, 4, 5, ...data.tuning.ownedPaints]));
+        if (isLegacy) {
+          // Migrate legacy save cleanly: keep only actually purchased paid items, no freebies!
+          this.tuning.ownedPaints = Array.from(
+            new Set([0, ...(Array.isArray(data.tuning.ownedPaints) ? data.tuning.ownedPaints.filter((i) => i >= 6) : [])])
+          );
+          this.tuning.ownedStripes = Array.from(
+            new Set(['none', ...(Array.isArray(data.tuning.ownedStripes) ? data.tuning.ownedStripes.filter((s) => s !== 'twin') : [])])
+          );
+          this.tuning.ownedRims = Array.from(
+            new Set(['stock', ...(Array.isArray(data.tuning.ownedRims) ? data.tuning.ownedRims : [])])
+          );
+          this.tuning.stripe = this.tuning.ownedStripes.includes(data.tuning.stripe) ? data.tuning.stripe : 'none';
+          this.tuning.rim = this.tuning.ownedRims.includes(data.tuning.rim) ? data.tuning.rim : 'stock';
+        } else {
+          if (typeof data.tuning.stripe === 'string') this.tuning.stripe = data.tuning.stripe;
+          if (typeof data.tuning.rim === 'string') this.tuning.rim = data.tuning.rim;
+          if (Array.isArray(data.tuning.ownedStripes)) {
+            this.tuning.ownedStripes = Array.from(new Set(['none', ...data.tuning.ownedStripes]));
+          }
+          if (Array.isArray(data.tuning.ownedRims)) {
+            this.tuning.ownedRims = Array.from(new Set(['stock', ...data.tuning.ownedRims]));
+          }
+          if (Array.isArray(data.tuning.ownedPaints)) {
+            this.tuning.ownedPaints = Array.from(new Set([0, ...data.tuning.ownedPaints]));
+          }
         }
       }
+      if (Array.isArray(data.unlockedTracks)) {
+        this.unlockedTracks = Array.from(new Set([...DEFAULT_UNLOCKED_TRACKS, ...data.unlockedTracks]));
+      }
+      if (isLegacy) this._save();
     } catch {
       // Ignore storage errors
     }
@@ -163,6 +252,7 @@ export class GarageProgression {
           totalEarned: this.totalEarned,
           upgrades: this.upgrades,
           tuning: this.tuning,
+          unlockedTracks: this.unlockedTracks,
         })
       );
     } catch {
@@ -174,14 +264,15 @@ export class GarageProgression {
     this.coins = 0;
     this.totalEarned = 0;
     this.sessionCoins = 0;
-    this.upgrades = { engine: 0, tires: 0, turbo: 0, armor: 0 };
+    this.upgrades = { engine: 0, gearbox: 0, tires: 0, brakes: 0, turbo: 0, armor: 0 };
     this.tuning = {
-      stripe: 'twin',
+      stripe: 'none',
       rim: 'stock',
-      ownedStripes: ['twin', 'none'],
+      ownedStripes: ['none'],
       ownedRims: ['stock'],
-      ownedPaints: [0, 1, 2, 3, 4, 5],
+      ownedPaints: [0],
     };
+    this.unlockedTracks = [...DEFAULT_UNLOCKED_TRACKS];
     this._save();
   }
 
@@ -211,9 +302,6 @@ export class GarageProgression {
     return def.costs[lv];
   }
 
-  /**
-   * Downgrade costs 50% of the upgrade price of the level being removed!
-   */
   getDowngradeCost(id) {
     const def = UPGRADE_DEFS.find((u) => u.id === id);
     if (!def) return null;
@@ -254,7 +342,21 @@ export class GarageProgression {
     return true;
   }
 
-  // --- VISUAL TUNING (Paints, Racing Stripes, Custom Rims) ---
+  // --- TRACK UNLOCKS ---
+  isTrackUnlocked(trackId, unlockCost = 0) {
+    return unlockCost <= 0 || this.unlockedTracks.includes(trackId);
+  }
+
+  unlockTrack(trackId, unlockCost) {
+    if (this.isTrackUnlocked(trackId, unlockCost)) return true;
+    if (this.coins < unlockCost) return false;
+    this.coins -= unlockCost;
+    this.unlockedTracks.push(trackId);
+    this._save();
+    return true;
+  }
+
+  // --- VISUAL TUNING (100% Paid Paints, Racing Stripes, Custom Rims!) ---
   isPaintOwned(idx) {
     return this.tuning.ownedPaints.includes(idx) || (PAINT_UNLOCK_COSTS[idx] || 0) === 0;
   }
@@ -313,24 +415,22 @@ export class GarageProgression {
   }
 
   getTotalUpgradeLevel() {
-    return (
-      this.getLevel('engine') +
-      this.getLevel('tires') +
-      this.getLevel('turbo') +
-      this.getLevel('armor')
-    );
+    let sum = 0;
+    for (const def of UPGRADE_DEFS) sum += this.getLevel(def.id);
+    return sum;
   }
 
   /**
-   * Balanced Driver Tier (1..5): scales activity payouts smoothly (1.00x -> 1.75x) as upgrades
-   * get pricier, preventing both early-game inflation and late-game grind walls!
+   * Driver Tier (1..6 across 60 total upgrade levels): scales activity payouts smoothly (1.0x -> 2.1x)
+   * so mid- and late-game upgrades & track unlocks stay engaging without turning into a dead wall!
    */
   getDriverTier() {
     const totalLv = this.getTotalUpgradeLevel();
-    if (totalLv >= 16) return { tier: 5, name: 'Joensuun Legenda', mult: 1.75 };
-    if (totalLv >= 12) return { tier: 4, name: 'Rallimestari', mult: 1.52 };
-    if (totalLv >= 8) return { tier: 3, name: 'Katukunkku', mult: 1.32 };
-    if (totalLv >= 4) return { tier: 2, name: 'Sladikuski', mult: 1.15 };
+    if (totalLv >= 48) return { tier: 6, name: 'WRC Legenda', mult: 2.1 };
+    if (totalLv >= 36) return { tier: 5, name: 'Joensuun Kunkku', mult: 1.82 };
+    if (totalLv >= 24) return { tier: 4, name: 'Rallimestari', mult: 1.56 };
+    if (totalLv >= 14) return { tier: 3, name: 'Katukunkku', mult: 1.34 };
+    if (totalLv >= 6) return { tier: 2, name: 'Sladikuski', mult: 1.16 };
     return { tier: 1, name: 'Tulokas', mult: 1.0 };
   }
 
@@ -343,27 +443,31 @@ export class GarageProgression {
    */
   getCarStats() {
     const eng = this.getLevel('engine');
+    const gbx = this.getLevel('gearbox');
     const tir = this.getLevel('tires');
+    const brk = this.getLevel('brakes');
     const trb = this.getLevel('turbo');
     const arm = this.getLevel('armor');
 
     return {
-      levels: { engine: eng, tires: tir, turbo: trb, armor: arm },
+      levels: { engine: eng, gearbox: gbx, tires: tir, brakes: brk, turbo: trb, armor: arm },
       tuning: {
         stripe: this.tuning.stripe,
         rim: this.getRimDef(),
       },
-      speedMult: 1 + eng * 0.045,
-      accelMult: 1 + eng * 0.075,
-      driftSteerMult: 1 + tir * 0.05,
-      driftKeepBonus: tir * 0.025,
-      driftCoinMult: 1 + tir * 0.16,
-      turboSpeedMult: 1 + trb * 0.04,
-      turboDurMult: 1 + trb * 0.14,
-      driftChargeTime: Math.max(0.62, 1.1 - trb * 0.09),
-      bonusOil: Math.ceil(arm / 2),
-      bonusMissiles: Math.floor((arm + 1) / 2),
-      impactKeepMult: Math.min(0.96, 0.85 + arm * 0.022),
+      speedMult: 1 + eng * 0.032,
+      accelMult: 1 + eng * 0.035 + gbx * 0.045,
+      steerMult: 1 + brk * 0.025,
+      brakeMult: 1 + brk * 0.05,
+      driftSteerMult: 1 + tir * 0.03,
+      driftKeepBonus: tir * 0.014,
+      driftCoinMult: 1 + tir * 0.1,
+      turboSpeedMult: 1 + trb * 0.025,
+      turboDurMult: 1 + trb * 0.08,
+      driftChargeTime: Math.max(0.58, 1.12 - trb * 0.052),
+      bonusOil: Math.ceil(arm / 3),
+      bonusMissiles: Math.floor((arm + 1) / 3),
+      impactKeepMult: Math.min(0.96, 0.85 + arm * 0.011),
       economyMult: this.getEconomyMult(),
     };
   }

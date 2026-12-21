@@ -8,11 +8,13 @@ export const TRACK_DEFS = [
   {
     id: 'torikierros',
     name: 'Torikierros',
-    district: 'Keskusta',
+    district: 'Keskusta • Asvaltti',
     subtitle: 'Klassikkorata Joensuun Torin ympäri',
     difficulty: 'Helppo • ~850 m',
+    surface: 'asphalt',
+    unlockCost: 0,
+    prizeMult: 1.0,
     center: [40, 10],
-    // Niskakatu x Torikatu -> Niskakatu x Rantakatu -> Koskikatu x Rantakatu -> Koskikatu x Torikatu
     coords: [
       [55, -158],
       [155, -116],
@@ -22,11 +24,27 @@ export const TRACK_DEFS = [
     ],
   },
   {
+    id: 'marjala-sprint',
+    name: 'Marjalan Aurinkokierros',
+    district: 'Marjala • Asvaltti',
+    subtitle: 'Marjalan sydän: Aurinkokatu & Marjalantie',
+    difficulty: 'Helppo • ~1,2 km',
+    surface: 'asphalt',
+    unlockCost: 0,
+    prizeMult: 1.05,
+    center: [-5020, -3430],
+    autoLoop: true,
+    targetLength: 1200,
+  },
+  {
     id: 'ruutukaava',
     name: 'Ruutukaava GP',
-    district: 'Keskusta',
-    subtitle: 'Tekninen keskustakierros (Rantakatu – Suvantokatu – Koulukatu)',
+    district: 'Keskusta • Asvaltti',
+    subtitle: 'Tekninen keskustakierros (Rantakatu – Suvantokatu)',
     difficulty: 'Keskitaso • ~1,8 km',
+    surface: 'asphalt',
+    unlockCost: 400,
+    prizeMult: 1.2,
     center: [-100, 0],
     coords: [
       [55, -158],
@@ -40,11 +58,53 @@ export const TRACK_DEFS = [
     ],
   },
   {
+    id: 'onttola-gravel',
+    name: '🌲 Onttolan Metsäralli',
+    district: 'Maaseutu • SORA & METSÄ',
+    subtitle: 'Pöllyävä rallisoratie Onttolan mäntymetsissä!',
+    difficulty: 'Sora • ~1,4 km',
+    surface: 'gravel',
+    unlockCost: 650,
+    prizeMult: 1.32,
+    center: [-5800, -4700],
+    autoLoop: true,
+    targetLength: 1400,
+  },
+  {
+    id: 'noljakka-gp',
+    name: 'Noljakan Vauhtilenkki',
+    district: 'Noljakka • Asvaltti',
+    subtitle: 'Vauhdikas sladirata Noljakan ja Marjalantien kaduilla',
+    difficulty: 'Keskitaso • ~1,4 km',
+    surface: 'asphalt',
+    unlockCost: 900,
+    prizeMult: 1.38,
+    center: [-2850, -1780],
+    autoLoop: true,
+    targetLength: 1400,
+  },
+  {
+    id: 'utra-forest',
+    name: '🌲 Utran Harjupolku',
+    district: 'Utra • SORA & METSÄ',
+    subtitle: 'Kapeaa metsäsoraa & pitkiä rallisladeja Itä-Joensuussa!',
+    difficulty: 'Sora • ~1,5 km',
+    surface: 'gravel',
+    unlockCost: 1200,
+    prizeMult: 1.48,
+    center: [3150, -1850],
+    autoLoop: true,
+    targetLength: 1450,
+  },
+  {
     id: 'sillaralli',
     name: 'Pielisjoen Sillaralli',
-    district: 'Keskusta / Sillat',
-    subtitle: 'Huippunopea siltakisa: Sirkkalan silta → Itäranta → Suvantosilta',
+    district: 'Keskusta / Sillat • Asvaltti',
+    subtitle: 'Huippunopea siltakisa: Sirkkalan silta → Suvantosilta',
     difficulty: 'Haastava • ~2,5 km',
+    surface: 'asphalt',
+    unlockCost: 1600,
+    prizeMult: 1.62,
     center: [280, 150],
     coords: [
       [32, 171],
@@ -57,34 +117,43 @@ export const TRACK_DEFS = [
     ],
   },
   {
-    id: 'marjala-sprint',
-    name: 'Marjalan Aurinkokierros',
-    district: 'Marjala',
-    subtitle: 'Marjalan sydän: Aurinkokatu & Marjalantie',
-    difficulty: 'Helppo • ~1,2 km',
-    center: [-5020, -3430],
-    autoLoop: true,
-    targetLength: 1200,
-  },
-  {
-    id: 'noljakka-gp',
-    name: 'Noljakan Vauhtilenkki',
-    district: 'Noljakka',
-    subtitle: 'Vauhdikas sladirata Noljakan ja Marjalantien kaduilla',
-    difficulty: 'Keskitaso • ~1,4 km',
-    center: [-2850, -1780],
-    autoLoop: true,
-    targetLength: 1400,
-  },
-  {
     id: 'niinivaara-gp',
     name: 'Niinivaaran Mäkiralli',
-    district: 'Niinivaara',
+    district: 'Niinivaara • Asvaltti',
     subtitle: 'Tekninen itäpuolen katukisa Niinivaaralla',
     difficulty: 'Haastava • ~1,3 km',
+    surface: 'asphalt',
+    unlockCost: 2000,
+    prizeMult: 1.72,
     center: [1610, 550],
     autoLoop: true,
     targetLength: 1300,
+  },
+  {
+    id: 'efjo-gravel',
+    name: '🌲 Lentoaseman Sorapätkä',
+    district: 'EFJO Maaseutu • SORA & METSÄ',
+    subtitle: 'Nopea soratie Joensuun lentokentän metsäreunassa!',
+    difficulty: 'Pro Sora • ~1,7 km',
+    surface: 'gravel',
+    unlockCost: 2600,
+    prizeMult: 1.88,
+    center: [-7100, -5600],
+    autoLoop: true,
+    targetLength: 1650,
+  },
+  {
+    id: 'hoytiainen-rally',
+    name: '🌲 Höytiäisen Erikoiskoe',
+    district: 'Pohjois-Maaseutu • SORA & METSÄ',
+    subtitle: 'Suomen rallilegendan kaltainen huippunopea metsäerikoiskoe!',
+    difficulty: 'WRC Sora • ~2,0 km',
+    surface: 'gravel',
+    unlockCost: 3400,
+    prizeMult: 2.15,
+    center: [-3950, -4550],
+    autoLoop: true,
+    targetLength: 1900,
   },
 ];
 
@@ -314,7 +383,7 @@ export function buildTrack(world, trackDef) {
       x: pt.x,
       y: pt.y,
       angle: pt.angle,
-      radius: 23,
+      radius: 36, // Forgiving wide gate so wide drifts NEVER miss a checkpoint or trigger an extra lap!
       pointIdx: idx,
     });
   }
@@ -404,14 +473,43 @@ export function buildTrack(world, trackDef) {
     });
   }
 
+  // Generate lush Karelian spruce/pine forest trees lining gravel & countryside rally tracks!
+  const forestTrees = [];
+  const isGravel = trackDef.surface === 'gravel';
+  if (isGravel) {
+    for (let i = 0; i < rotatedPoints.length; i += 4) {
+      const pt = rotatedPoints[i];
+      const nx = -Math.sin(pt.angle);
+      const ny = Math.cos(pt.angle);
+      for (const side of [-1, 1]) {
+        const distOut = 15.5 + ((i * 7 + (side > 0 ? 5 : 2)) % 12);
+        const tx = pt.x + nx * side * distOut;
+        const ty = pt.y + ny * side * distOut;
+        // Skip trees that would sit on another road or water
+        if (world.isInWater(tx, ty)) continue;
+        const sr = world.sampleRoad(tx, ty);
+        if (sr.onRoad) continue;
+        forestTrees.push({
+          x: tx,
+          y: ty,
+          h: 6.5 + ((i * 13 + (side > 0 ? 3 : 7)) % 7),
+          r: 2.6 + ((i * 5) % 4) * 0.45,
+          shade: (i + (side > 0 ? 1 : 0)) % 3,
+        });
+      }
+    }
+  }
+
   return {
     def: trackDef,
+    surface: trackDef.surface || 'asphalt',
     points: rotatedPoints,
     totalLength,
     checkpoints,
     startGrid,
     barriers,
     pickupSpawns,
+    forestTrees,
     usedEdgeSet,
   };
 }

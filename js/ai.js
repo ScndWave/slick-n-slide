@@ -14,11 +14,13 @@ export function updateRaceAI(car, dt, track, allCars, weapons, sound, difficulty
 
   const diffCfg = CONFIG.DIFFICULTIES[difficultyKey] || CONFIG.DIFFICULTIES.normal;
 
-  let speedMult = diffCfg.speedMult * (0.9 + car.skill * 0.11);
+  // Match AI pace dynamically to the player's tuned Garage level so upgrades NEVER make races too easy!
+  const playerSpeedMult = playerCar?.upgrades?.speedMult || 1.0;
+  let speedMult = diffCfg.speedMult * playerSpeedMult * (0.93 + car.skill * 0.1);
   if (playerCar && !playerCar.finished && !car.finished) {
     const gap = car.totalProgress - playerCar.totalProgress;
-    if (gap > 1100) speedMult *= diffCfg.rubberBandSlow;
-    else if (gap < -1800 && difficultyKey === 'hard') speedMult *= 1.04;
+    if (gap > 160) speedMult *= diffCfg.rubberBandSlow;
+    else if (gap < -120) speedMult *= difficultyKey === 'hard' ? 1.08 : difficultyKey === 'normal' ? 1.04 : 1.0;
   }
   car.aiSpeedFactor = speedMult;
 
@@ -151,15 +153,21 @@ export function maintainFreemodeTraffic(world, playerCar, allCars, targetCount =
     const p0 = pts[0];
     const p1 = pts[Math.min(1, pts.length - 1)];
     const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
-    const isSport = Math.random() < 0.38;
+    const isSport = Math.random() < 0.34;
     const color = isSport
       ? CONFIG.CAR_COLORS[Math.floor(Math.random() * CONFIG.CAR_COLORS.length)]
       : CONFIG.TRAFFIC_COLORS[Math.floor(Math.random() * CONFIG.TRAFFIC_COLORS.length)];
+    // Civilian traffic uses varied real body silhouettes (Sedans, Wagons, SUVs, Vans, Pickups — NOT clones of the player's Mini!)
+    const bodyPool = isSport
+      ? ['sedan', 'sedan', 'wagon', 'suv']
+      : ['sedan', 'sedan', 'wagon', 'wagon', 'suv', 'suv', 'van', 'van', 'pickup'];
+    const bodyType = bodyPool[Math.floor(Math.random() * bodyPool.length)];
 
     const car = new Car({
       id: `traffic_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
       name: 'Liikenne',
       role: 'traffic',
+      bodyType,
       color,
       x: p0[0],
       y: p0[1],

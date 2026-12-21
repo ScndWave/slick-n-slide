@@ -57,11 +57,11 @@ export class GarageShowroom {
     if (this.bounce > 0) this.bounce = Math.max(0, this.bounce - dt * 3.4);
     if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
 
-    const eng = levels.engine || 0;
-    const tir = levels.tires || 0;
-    const trb = levels.turbo || 0;
-    const arm = levels.armor || 0;
-    const stripeStyle = tuning?.stripe || 'twin';
+    const eng = Math.min(5, Math.ceil((levels.engine || 0) / 2));
+    const tir = Math.min(5, Math.ceil((levels.tires || 0) / 2));
+    const trb = Math.min(5, Math.ceil((levels.turbo || 0) / 2));
+    const arm = Math.min(5, Math.ceil((levels.armor || 0) / 2));
+    const stripeStyle = tuning?.stripe || 'none';
     const customRim = tuning?.rim || null;
 
     ctx.clearRect(0, 0, w, h);

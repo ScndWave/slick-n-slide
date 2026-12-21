@@ -500,23 +500,8 @@ class GameApp {
       this.ui.spawnGrid.appendChild(btn);
     });
 
-    TRACK_DEFS.forEach((def, idx) => {
-      const btn = document.createElement('button');
-      btn.className = 'track-item' + (idx === this.selectedTrackIdx ? ' active' : '');
-      btn.innerHTML = `
-        <div class="track-name">${def.name}</div>
-        <div class="track-meta">${def.district} • ${def.difficulty}<br/>${def.subtitle}</div>
-      `;
-      btn.addEventListener('click', () => {
-        this.selectedTrackIdx = idx;
-        this.ui.trackList.querySelectorAll('.track-item').forEach((el, i) => {
-          el.classList.toggle('active', i === idx);
-        });
-        this.menuCenter = { x: def.center[0], y: def.center[1] };
-        this.world.ensureAreaReady(def.center[0], def.center[1]);
-      });
-      this.ui.trackList.appendChild(btn);
-    });
+    this._renderTrackList();
+    this._renderMenuColorPicker();
 
     document.querySelectorAll('[data-cam]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -535,21 +520,6 @@ class GameApp {
           b.classList.toggle('active', b === btn)
         );
       });
-    });
-
-    CONFIG.CAR_COLORS.slice(0, 6).forEach((col, idx) => {
-      const dot = document.createElement('button');
-      dot.className = 'color-dot' + (idx === this.selectedColorIdx ? ' active' : '');
-      dot.style.background = col.body;
-      dot.title = col.name;
-      dot.addEventListener('click', () => {
-        this.selectedColorIdx = idx;
-        this.ui.colorPicker.querySelectorAll('.color-dot').forEach((d, i) => {
-          d.classList.toggle('active', i === idx);
-        });
-        this.net.setLocalProfile(this.ui.wlNameInput?.value || '', idx);
-      });
-      this.ui.colorPicker.appendChild(dot);
     });
 
     document.querySelectorAll('[data-difficulty]').forEach((btn) => {
@@ -829,6 +799,89 @@ class GameApp {
     }
   }
 
+  _renderTrackList() {
+    if (!this.ui.trackList) return;
+    this.ui.trackList.innerHTML = '';
+    TRACK_DEFS.forEach((def, idx) => {
+      const unlocked = this.garage.isTrackUnlocked(def.id, def.unlockCost || 0);
+      const isGravel = def.surface === 'gravel';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        'track-item' +
+        (idx === this.selectedTrackIdx && unlocked ? ' active' : '') +
+        (unlocked ? '' : ' locked') +
+        (isGravel ? ' gravel' : '');
+      const lockHtml = unlocked
+        ? isGravel
+          ? `<span class="track-badge gravel">🌲 SORA</span>`
+          : ''
+        : `<span class="track-badge lock">🔒 ${formatCoins(def.unlockCost)}</span>`;
+      btn.innerHTML = `
+        <div class="track-name-row">
+          <span class="track-name">${def.name}</span>
+          ${lockHtml}
+        </div>
+        <div class="track-meta">${def.district} • ${def.difficulty}<br/>${def.subtitle}</div>
+      `;
+      btn.addEventListener('click', () => {
+        if (!unlocked) {
+          if (this.garage.coins < def.unlockCost) {
+            this.showToast(`🔒 ${def.name}: tarvitset ${formatCoins(def.unlockCost)} avataksesi radan!`);
+            return;
+          }
+          if (this.garage.unlockTrack(def.id, def.unlockCost)) {
+            this.sound.unlock();
+            this.sound.playLapFanfare(true);
+            this.selectedTrackIdx = idx;
+            this._syncCoinUI();
+            this._renderTrackList();
+            this.showToast(`🔓 UUSI RATA AVATTU: ${def.name}! (-${formatCoins(def.unlockCost)})`);
+            this.menuCenter = { x: def.center[0], y: def.center[1] };
+            this.world.ensureAreaReady(def.center[0], def.center[1]);
+          }
+          return;
+        }
+        this.selectedTrackIdx = idx;
+        this._renderTrackList();
+        this.menuCenter = { x: def.center[0], y: def.center[1] };
+        this.world.ensureAreaReady(def.center[0], def.center[1]);
+      });
+      this.ui.trackList.appendChild(btn);
+    });
+  }
+
+  _renderMenuColorPicker() {
+    if (!this.ui.colorPicker) return;
+    if (!this.garage.isPaintOwned(this.selectedColorIdx)) {
+      this.selectedColorIdx = 0;
+    }
+    this.ui.colorPicker.innerHTML = '';
+    CONFIG.CAR_COLORS.forEach((col, idx) => {
+      const owned = this.garage.isPaintOwned(idx);
+      const cost = this.garage.getPaintCost(idx);
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className =
+        'color-dot' +
+        (idx === this.selectedColorIdx ? ' active' : '') +
+        (owned ? '' : ' locked');
+      dot.style.background = col.body;
+      dot.title = owned ? col.name : `${col.name} — Osta Autotallista (${formatCoins(cost)})`;
+      if (!owned) dot.textContent = '🔒';
+      dot.addEventListener('click', () => {
+        if (!owned) {
+          this.showToast(`🔒 ${col.name} maksaa ${formatCoins(cost)} — osta Autotallin Tuunauksesta!`);
+          return;
+        }
+        this.selectedColorIdx = idx;
+        this._renderMenuColorPicker();
+        this.net.setLocalProfile(this.ui.wlNameInput?.value || '', idx);
+      });
+      this.ui.colorPicker.appendChild(dot);
+    });
+  }
+
   _syncCoinUI() {
     const txt = formatCoins(this.garage.coins);
     const tier = this.garage.getDriverTier();
@@ -856,6 +909,8 @@ class GameApp {
     this.ui.garageOverlay?.classList.add('hidden');
     this._syncCoinUI();
     this._renderMissions();
+    this._renderMenuColorPicker();
+    this._renderTrackList();
     // Apply newly purchased upgrades, downgrades & visual tuning immediately if paused mid-drive!
     if (this.playerCar) {
       const stats = this.garage.getCarStats();
@@ -1154,6 +1209,8 @@ class GameApp {
     this.ui.countdown.classList.add('hidden');
     this.ui.menuOverlay.classList.remove('hidden');
     this._syncCoinUI();
+    this._renderMenuColorPicker();
+    this._renderTrackList();
     this._syncStartButton();
     this._syncTouchVisibility();
   }
@@ -1207,6 +1264,13 @@ class GameApp {
     this.ui.menuOverlay.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
+
+    if (this.mode === 'race') {
+      const defCheck = TRACK_DEFS[this.selectedTrackIdx];
+      if (!this.garage.isTrackUnlocked(defCheck.id, defCheck.unlockCost || 0)) {
+        this.selectedTrackIdx = 0;
+      }
+    }
 
     const targetPos =
       this.mode === 'race'
@@ -1420,6 +1484,12 @@ class GameApp {
 
       const aiColors = otherColors.slice(is2P ? 1 : 0);
       const maxAI = Math.min(this.numRivals, Math.max(0, grid.length - gridCursor));
+      // Match AI car upgrades to player's tuned Garage level so races stay tight & exciting at EVERY tier!
+      const matchedAiUpgrades = {
+        ...myUpgrades,
+        bonusOil: 0,
+        bonusMissiles: 0,
+      };
       for (let i = 0; i < maxAI; i++) {
         const prof = CONFIG.RIVAL_PROFILES[i % CONFIG.RIVAL_PROFILES.length];
         const slot = grid[(gridCursor + i) % grid.length];
@@ -1433,8 +1503,14 @@ class GameApp {
             y: slot.y,
             angle: slot.angle,
             skill: prof.skill,
+            upgrades: matchedAiUpgrades,
           })
         );
+      }
+
+      // Enable gravel rally physics & brown dust plumes across the entire stage on Gravel/Forest tracks!
+      if (this.activeTrack.surface === 'gravel') {
+        for (const c of this.cars) c.forceGravel = true;
       }
 
       this.weapons.spawnPickups(this.activeTrack.pickupSpawns);
@@ -1557,6 +1633,8 @@ class GameApp {
     if (!this.activeTrack) return;
     const cps = this.activeTrack.checkpoints;
     const numCps = cps.length;
+    const segLen = this.activeTrack.totalLength / Math.max(1, numCps);
+    let triggerFinishNow = false;
 
     for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i];
@@ -1564,62 +1642,78 @@ class GameApp {
 
       const targetCp = cps[car.nextCheckpoint];
       const dist = Math.hypot(car.x - targetCp.x, car.y - targetCp.y);
-      if (dist < targetCp.radius) {
-        if (car.nextCheckpoint === 0) {
-          const lapDuration = this.raceTime - car.lapStartTime;
-          if (lapDuration < car.bestLapTime && lapDuration > 4) car.bestLapTime = lapDuration;
-          car.lapStartTime = this.raceTime;
 
-          if (car.lap >= this.totalLaps) {
-            car.finished = true;
-            car.finishTime = this.raceTime;
-            if (car.role === 'player') {
-              this.sound.playLapFanfare(true);
-              if (this.net.isActive && this.remoteCars.size > 0) {
-                const allRemDone = [...this.remoteCars.values()].every((rc) => rc.finished);
-                if (allRemDone) {
-                  this._finishRace();
-                  return;
-                }
-                if (this.finishGraceTimer < 0) {
+      // Also check lookahead checkpoint (next+1, except skipping finish line 0!) so wide drifts NEVER lose a lap!
+      const lookIdx = (car.nextCheckpoint + 1) % numCps;
+      const lookCp = cps[lookIdx];
+      const hitLookahead =
+        car.nextCheckpoint !== 0 &&
+        lookIdx !== 0 &&
+        Math.hypot(car.x - lookCp.x, car.y - lookCp.y) < lookCp.radius * 0.92;
+
+      if (dist < targetCp.radius || hitLookahead) {
+        if (hitLookahead) {
+          car.nextCheckpoint = (lookIdx + 1) % numCps;
+        } else {
+          if (car.nextCheckpoint === 0) {
+            const lapDuration = this.raceTime - car.lapStartTime;
+            if (lapDuration < car.bestLapTime && lapDuration > 4) car.bestLapTime = lapDuration;
+            car.lapStartTime = this.raceTime;
+
+            if (car.lap >= this.totalLaps) {
+              car.finished = true;
+              car.finishTime = this.raceTime;
+              car.lapProgress = this.activeTrack.totalLength;
+              car.totalProgress = 1000000 - car.finishTime;
+              if (car.role === 'player') {
+                this.sound.playLapFanfare(true);
+                if (this.net.isActive && this.remoteCars.size > 0) {
+                  const allRemDone = [...this.remoteCars.values()].every((rc) => rc.finished);
+                  if (allRemDone) {
+                    triggerFinishNow = true;
+                  } else if (this.finishGraceTimer < 0) {
+                    this.finishGraceTimer = 7.0;
+                    this.showToast(`🏁 MAALISSA! Odotetaan muiden maaliintuloa (7s)...`);
+                  }
+                } else if (this.players.length === 1 || this.players.every((pl) => pl.finished)) {
+                  triggerFinishNow = true;
+                } else if (this.finishGraceTimer < 0) {
                   this.finishGraceTimer = 7.0;
-                  this.showToast(`🏁 MAALISSA! Odotetaan muiden maaliintuloa (7s)...`);
+                  this.showToast(`🏁 ${car.name} MAALISSA! Toisella 7 sekuntia aikaa!`);
                 }
-              } else if (this.players.length === 1) {
-                this._finishRace();
-                return;
-              } else if (this.players.every((pl) => pl.finished)) {
-                this._finishRace();
-                return;
-              } else if (this.finishGraceTimer < 0) {
-                this.finishGraceTimer = 7.0;
-                this.showToast(`🏁 ${car.name} MAALISSA! Toisella 7 sekuntia aikaa!`);
+              }
+              continue;
+            } else {
+              car.lap++;
+              if (car.role === 'player') {
+                this.sound.playLapFanfare(false);
+                const prefix = this.players.length > 1 ? `${car.name}: ` : '';
+                const msg =
+                  car.lap === this.totalLaps
+                    ? `🔥 ${prefix}VIIMEINEN KIERROS!`
+                    : `🏁 ${prefix}KIERROS ${car.lap}/${this.totalLaps} (${formatTime(lapDuration)})`;
+                this.showToast(msg);
               }
             }
-          } else {
-            car.lap++;
-            if (car.role === 'player') {
-              this.sound.playLapFanfare(false);
-              const prefix = this.players.length > 1 ? `${car.name}: ` : '';
-              const msg =
-                car.lap === this.totalLaps
-                  ? `🔥 ${prefix}VIIMEINEN KIERROS!`
-                  : `🏁 ${prefix}KIERROS ${car.lap}/${this.totalLaps} (${formatTime(lapDuration)})`;
-              this.showToast(msg);
-            }
           }
+          car.nextCheckpoint = (car.nextCheckpoint + 1) % numCps;
         }
-        car.nextCheckpoint = (car.nextCheckpoint + 1) % numCps;
       }
 
+      // Continuous, meter-accurate lap progress -> 100% trustworthy live standings!
       const passedCps = car.nextCheckpoint === 0 ? numCps - 1 : car.nextCheckpoint - 1;
       const nextCp = cps[car.nextCheckpoint];
+      const prevCp = cps[passedCps];
+      const cpSpan = Math.max(10, Math.hypot(nextCp.x - prevCp.x, nextCp.y - prevCp.y));
       const distToNext = Math.hypot(car.x - nextCp.x, car.y - nextCp.y);
-      car.totalProgress =
-        (car.finished ? 100000 - car.finishTime : 0) +
-        car.lap * numCps * 1000 +
-        passedCps * 1000 -
-        Math.min(999, distToNext);
+      const frac = Math.max(0, Math.min(0.99, 1 - distToNext / cpSpan));
+      car.lapProgress = (passedCps + frac) * segLen;
+      car.totalProgress = (car.lap - 1) * this.activeTrack.totalLength + car.lapProgress;
+    }
+
+    if (triggerFinishNow) {
+      this._finishRace();
+      return;
     }
 
     if (
@@ -1642,7 +1736,14 @@ class GameApp {
   _getStandings() {
     return this.cars
       .filter((c) => c.role === 'player' || c.role === 'remote' || c.role === 'ai')
-      .sort((a, b) => b.totalProgress - a.totalProgress);
+      .sort((a, b) => {
+        // Finished cars ALWAYS rank strictly ahead of unfinished cars, ordered by exact finishTime!
+        if (a.finished && b.finished) return a.finishTime - b.finishTime;
+        if (a.finished) return -1;
+        if (b.finished) return 1;
+        if (b.lap !== a.lap) return b.lap - a.lap;
+        return (b.lapProgress || 0) - (a.lapProgress || 0);
+      });
   }
 
   _finishRace() {
@@ -1656,7 +1757,8 @@ class GameApp {
 
     const playerPos = standings.indexOf(this.playerCar) + 1;
     const basePodium = playerPos === 1 ? 170 : playerPos === 2 ? 95 : playerPos === 3 ? 55 : 25;
-    const podiumReward = Math.round(basePodium * this.garage.getEconomyMult());
+    const trackMult = this.activeTrack.def.prizeMult || 1.0;
+    const podiumReward = Math.round(basePodium * trackMult * this.garage.getEconomyMult());
     this.garage.addCoins(podiumReward);
     this._syncCoinUI();
 
@@ -2139,10 +2241,9 @@ class GameApp {
       (impact) => {
         this.renderer.addShake(impact * 0.55, 0);
         if (isSplit) this.renderer.addShake(impact * 0.4, 1);
-        // Risk vs Reward: hard crash breaks an unbanked drift combo!
-        if (impact > 0.55 && this.playerCar && this.playerCar.driftComboScore > 120) {
+        // Silently reset unbanked drift combo on very hard crashes (no spammy 'COMBO MENI!' popups!)
+        if (impact > 0.65 && this.playerCar && this.playerCar.driftComboScore > 120) {
           this.playerCar.breakCombo();
-          this.coins.addPopup(this.playerCar.x, this.playerCar.y, '💥 COMBO MENI!', '#f87171');
         }
       },
       (otherCar, impact) => {

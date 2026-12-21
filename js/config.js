@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v2.2.3',
+  VERSION: 'v2.3.0',
   LAST_CHANGE:
-    '🚀 Upeat 3D-teräshyppyrit (oikeaan suuntaan hyppy, väärästä törmäys!), kiinteät törmäykset kaikkiin Joensuun maamerkkeihin & iso punaisena sykkivä kuntomittari alareunaan!',
+    '🌲 Suuri Ralli & Fysiikkapäivitys: nykimätön jarru, tarkka kierroslaskenta & tulostaulukko, tasapäiset kisavastustajat + pisteet kartalla, 4 uutta sora-/metsärataa & radan avaukset rahalla, 60 viritystasoa (kaikki maksullista) & erilaiset liikenneautot!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
@@ -86,9 +86,9 @@ export const CONFIG = {
   ],
 
   DIFFICULTIES: {
-    easy: { id: 'easy', label: 'Helppo', speedMult: 0.75, cornerSpeedMult: 0.78, weaponRate: 0.3, rubberBandSlow: 0.86 },
-    normal: { id: 'normal', label: 'Normaali', speedMult: 0.87, cornerSpeedMult: 0.88, weaponRate: 0.7, rubberBandSlow: 0.92 },
-    hard: { id: 'hard', label: 'Vaikea', speedMult: 0.97, cornerSpeedMult: 0.98, weaponRate: 1.25, rubberBandSlow: 0.99 },
+    easy: { id: 'easy', label: 'Helppo', speedMult: 0.84, cornerSpeedMult: 0.82, weaponRate: 0.3, rubberBandSlow: 0.88 },
+    normal: { id: 'normal', label: 'Normaali', speedMult: 0.96, cornerSpeedMult: 0.92, weaponRate: 0.7, rubberBandSlow: 0.93 },
+    hard: { id: 'hard', label: 'Vaikea', speedMult: 1.04, cornerSpeedMult: 1.0, weaponRate: 1.2, rubberBandSlow: 0.98 },
   },
 
   // Pilkon K-Citymarket parking lot — spacious 310m x 200m drift & slalom arena!
@@ -111,14 +111,15 @@ export const CONFIG = {
     angle: 0.356,
   },
 
-  // Unified Joensuu starting neighborhoods (all connected in ONE continuous map!)
+  // Unified Joensuu starting neighborhoods (City + Gravel Countryside & Forests!)
   SPAWN_ZONES: [
     { id: 'keskusta', name: 'Keskusta', subtitle: 'Tori, Kaupungintalo & Ilosaari', x: 0, y: 0 },
     { id: 'mehtimaki', name: '🏒 Mehtimäki', subtitle: 'Jäähalli, Areena & Tiedepuisto', x: -1020, y: 120 },
     { id: 'pilkko', name: 'Pilkon Citymarket', subtitle: 'Parkkipaikka & kartiopujottelu', x: -2935, y: -3015 },
     { id: 'marjala', name: 'Marjala', subtitle: 'Aurinkokatu, kanava & ABC', x: -5020, y: -3430 },
+    { id: 'onttola', name: '🌲 Onttolan Metsätiet', subtitle: 'Maaseutu, soratiet & mäntymetsät', x: -5800, y: -4700 },
+    { id: 'utra', name: '🌲 Utran Soratiet', subtitle: 'Itä-Joensuun harjut & metsäpolut', x: 3150, y: -1850 },
     { id: 'lentoasema', name: '✈️ Lentoasema', subtitle: 'Joensuu EFJO • Portti & koneet', x: -7700, y: -6260 },
-    { id: 'rantakyla', name: 'Rantakylä', subtitle: 'Itä-Joensuu & Utra', x: 2780, y: -2110 },
     { id: 'niinivaara', name: 'Niinivaara', subtitle: 'Mäki, Sirkkala & Karsikko', x: 1610, y: 550 },
   ],
 
