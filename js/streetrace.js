@@ -19,6 +19,12 @@ const RACER_NAMES = [
   'Emmi Nitro',
 ];
 
+const RACER_TIERS = [
+  { tier: 1, stars: '★', title: 'Katukuski', pace: 0.96, reward: 100, turboCd: 9.0 },
+  { tier: 2, stars: '★★', title: 'Rallimestari', pace: 1.03, reward: 165, turboCd: 6.5 },
+  { tier: 3, stars: '★★★', title: 'Joensuun Kunkku', pace: 1.09, reward: 240, turboCd: 4.8 },
+];
+
 export function assignSportRacerMeta(car) {
   car.isSportRacer = true;
   car.name = RACER_NAMES[Math.floor(Math.random() * RACER_NAMES.length)];
@@ -42,6 +48,8 @@ export class StreetRaceManager {
     this.cooldown = 14;       // Grace period after session start
     this.autoTriggerTimer = 26;
     this.wins = 0;
+    this.currentTier = RACER_TIERS[0];
+    this.rivalTurboTimer = 4.0;
     this.playerDistToFinish = 0;
     this.rivalDistToFinish = 0;
     this.isPlayerLeading = true;
@@ -201,7 +209,14 @@ export class StreetRaceManager {
 
     if (!car.isSportRacer) assignSportRacerMeta(car);
     car.streetRacing = true;
-    car.triggerTurbo(1.1);
+
+    // Pick a tough rival tier based on player win streak & garage engine upgrades!
+    const engLv = playerCar.upgrades?.levels?.engine || 0;
+    const tierIdx = Math.min(2, Math.floor((this.wins + Math.floor(engLv / 2)) / 2) + (Math.random() < 0.35 ? 1 : 0));
+    this.currentTier = RACER_TIERS[Math.min(2, tierIdx)];
+    this.rivalTurboTimer = 3.2;
+
+    car.triggerTurbo(1.4);
 
     this.active = true;
     this.challenger = car;
@@ -218,7 +233,10 @@ export class StreetRaceManager {
     this.isPlayerLeading = this.playerDistToFinish <= this.rivalDistToFinish;
 
     sound.playBeep(true);
-    onEvent?.(`🏁 KATUKISA! ${car.name} haastoi sinut — aja maaliin (${this.finish.dist} m)!`, 0.22);
+    onEvent?.(
+      `🏁 KATUKISA (${this.currentTier.stars} ${this.currentTier.title})! ${car.name} haastoi — potti ${this.currentTier.reward} € (${this.finish.dist} m)!`,
+      0.24
+    );
     return true;
   }
 
@@ -229,7 +247,7 @@ export class StreetRaceManager {
 
     while (this.aiWpIdx < pts.length - 1) {
       const wp = pts[this.aiWpIdx];
-      if (Math.hypot(wp.x - car.x, wp.y - car.y) < 18) {
+      if (Math.hypot(wp.x - car.x, wp.y - car.y) < 22) {
         this.aiWpIdx++;
       } else {
         break;
@@ -241,35 +259,48 @@ export class StreetRaceManager {
     const desired = Math.atan2(target.y - car.y, target.x - car.x);
     const diff = angleDiff(car.angle, desired);
 
-    car.input.steer = Math.max(-1, Math.min(1, diff * 2.5));
-    car.input.drift = Math.abs(diff) > 0.55 && car.speed > 18;
+    car.input.steer = Math.max(-1, Math.min(1, diff * 2.8));
+    car.input.drift = Math.abs(diff) > 0.48 && car.speed > 20;
 
-    // Exciting competitive pace with gentle rubber-banding so races stay close & winnable!
+    // Genuine competitive street-racer pace! Scales with player's engine upgrades & NEVER slows down to let you win!
+    const playerSpeedMult = playerCar.upgrades?.speedMult || 1.0;
+    const tier = this.currentTier || RACER_TIERS[0];
     const pDist = Math.hypot(this.finish.x - playerCar.x, this.finish.y - playerCar.y);
     const rDist = Math.hypot(this.finish.x - car.x, this.finish.y - car.y);
-    const leadDiff = pDist - rDist; // positive => challenger is ahead of player
-    let paceMult = 0.86;
-    if (leadDiff > 70) paceMult = 0.72;
-    else if (leadDiff < -80) paceMult = 0.96;
+    const behindPlayer = rDist - pDist; // positive => challenger is behind
+
+    let paceMult = tier.pace * playerSpeedMult;
+    if (behindPlayer > 45) {
+      // Challenger pushes harder with nitro to catch back up!
+      paceMult *= 1.07;
+    }
+
+    // Periodic straightaway nitro bursts!
+    this.rivalTurboTimer -= dt;
+    if (this.rivalTurboTimer <= 0 && Math.abs(diff) < 0.25 && car.speed > 18) {
+      this.rivalTurboTimer = tier.turboCd;
+      car.triggerTurbo(1.25);
+    }
 
     car.aiSpeedFactor = paceMult;
-    car.input.throttle = Math.abs(diff) > 1.0 && car.speed > 16 ? 0.35 : 1.0;
+    car.input.throttle = Math.abs(diff) > 1.05 && car.speed > 20 ? 0.55 : 1.0;
 
-    // Unstick if pinned against a building
-    if (car.speed < 2.2) {
+    // Fast recovery if clipped by traffic or wall
+    if (car.speed < 2.8) {
       car.aiStuckTimer += dt;
-      if (car.aiStuckTimer > 1.6) {
+      if (car.aiStuckTimer > 1.2) {
         car.input.throttle = -1;
-        car.input.steer = -car.input.steer || 0.8;
-        if (car.aiStuckTimer > 2.5) car.aiStuckTimer = 0;
+        car.input.steer = -car.input.steer || 0.85;
+        if (car.aiStuckTimer > 1.9) car.aiStuckTimer = 0;
       }
     } else {
-      car.aiStuckTimer = Math.max(0, car.aiStuckTimer - dt * 2);
+      car.aiStuckTimer = Math.max(0, car.aiStuckTimer - dt * 2.5);
     }
   }
 
   _endRace(playerWon, playerCar, sound, onEvent, onCoinReward = null, customMsg = null) {
     const rivalName = this.challenger?.name || 'Vastustaja';
+    const tier = this.currentTier || RACER_TIERS[0];
     if (this.challenger) {
       this.challenger.streetRacing = false;
       this.challenger.aiSpeedFactor = 1.0;
@@ -284,17 +315,18 @@ export class StreetRaceManager {
     if (playerWon) {
       this.wins++;
       const bonus = 1500;
-      const coinBonus = 120;
+      const coinBonus = tier.reward;
       playerCar.totalDriftScore += bonus;
       sound.playLapFanfare(true);
-      onCoinReward?.(coinBonus, playerCar.x, playerCar.y, `KATUKISA +${coinBonus} €`);
+      onCoinReward?.(coinBonus, playerCar.x, playerCar.y, `KATUKISA +${coinBonus} €`, true);
       onEvent?.(
-        customMsg || `🏆 VOITIT KATUKISAN (${rivalName})! +${coinBonus} € • Putki: ${this.wins}`,
+        customMsg || `🏆 VOITIT KATUKISAN (${rivalName} ${tier.stars})! +${coinBonus} € • Voittoputki: ${this.wins}`,
         0.28
       );
     } else {
+      this.wins = 0;
       sound.playBeep(false);
-      onEvent?.(`🏁 ${rivalName} ehti maaliin ensin! Uusi haaste tulossa...`, 0.15);
+      onEvent?.(`💨 HÄVISIT! ${rivalName} (${tier.stars}) karkasi maaliin — viritä autoa Autotallissa!`, 0.2);
     }
   }
 

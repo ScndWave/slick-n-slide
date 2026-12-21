@@ -211,7 +211,7 @@
     <div id="menuOverlay" class="overlay">
       <div class="menu-card">
         <div class="brand-header">
-          <div class="badge-retro">JOENSUU 3D • MINI COOPER EDITION • <span id="menuVersionBadge">v1.9.5</span></div>
+          <div class="badge-retro">JOENSUU 3D • MINI COOPER EDITION • <span id="menuVersionBadge">v2.0.0</span></div>
           <h1>SLICK <span>'N'</span> SLIDE</h1>
           <p class="subtitle">Aja vapaasti Torilta lentoasemalle, kerää kolikoita &amp; viritä Mini Cooperisi Autotallissa!</p>
         </div>
@@ -225,10 +225,12 @@
             </div>
           </div>
           <button id="btnOpenGarage" class="garage-launch-btn" type="button">
-            <span>🔧 AUTOTALLI</span>
+            <span>🔧 AUTOTALLI &amp; TUUNAUS</span>
             <span id="garageAffordDot" class="afford-dot hidden">!</span>
           </button>
         </div>
+
+        <div id="missionsStrip" class="missions-strip"></div>
 
         <div id="loadingBanner" class="loading-banner">
           <div class="spinner"></div>
@@ -451,7 +453,12 @@
         <div class="garage-showroom-wrap">
           <canvas id="garagePreviewCanvas" width="580" height="205"></canvas>
         </div>
+        <div class="garage-tabs">
+          <button id="tabGarageUpgrades" class="garage-tab active" type="button">🔧 VIRITYKSET &amp; PURKU</button>
+          <button id="tabGarageTuning" class="garage-tab" type="button">🎨 TUUNAUS (VÄRIT, RAIDAT, VANTEET)</button>
+        </div>
         <div id="garageGrid" class="garage-grid"></div>
+        <div id="garageTuningPanel" class="garage-tuning-panel hidden"></div>
         <div class="garage-tip">
           💡 Kerää kaduilta <b>kolikoita (+5 €)</b> &amp; <b>timantteja (+25 €)</b>, aja pitkiä sladeja ja voita kisoja!
           <button id="btnResetGarage" class="reset-save-btn" type="button">Nollaa tallennus</button>

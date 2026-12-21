@@ -161,7 +161,7 @@ export class CoinManager {
     }
   }
 
-  update(dt, playerCar, garage, sound, respawnInPlace = false) {
+  update(dt, playerCar, garage, sound, respawnInPlace = false, onCoinPicked = null) {
     if (this.comboResetTimer > 0) {
       this.comboResetTimer -= dt;
       if (this.comboResetTimer <= 0) this.comboStep = 0;
@@ -203,6 +203,7 @@ export class CoinManager {
         this.comboStep = Math.min(8, this.comboStep + 1);
         this.comboResetTimer = 1.6;
         sound.playCoin(c.diamond ? 8 : this.comboStep);
+        onCoinPicked?.(gained, c.diamond);
         this.addPopup(
           c.x,
           c.y,

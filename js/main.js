@@ -12,9 +12,18 @@ import { PoliceSystem } from './police.js';
 import { StuntManager, STUNT_COURSES } from './stunt.js';
 import { StreetRaceManager } from './streetrace.js';
 import { NetworkManager } from './net.js';
-import { GarageProgression, UPGRADE_DEFS, MAX_UPGRADE_LEVEL, formatCoins } from './garage.js';
+import {
+  GarageProgression,
+  UPGRADE_DEFS,
+  STRIPE_DEFS,
+  RIM_DEFS,
+  MAX_UPGRADE_LEVEL,
+  formatCoins,
+} from './garage.js';
 import { GarageShowroom } from './garageView.js';
+import { MissionManager } from './missions.js';
 import { CoinManager } from './coins.js';
+import { isInsideAirportTarmac } from './landmarks3d.js';
 import { Renderer } from './renderer.js';
 
 function formatTime(sec) {
@@ -40,7 +49,11 @@ class GameApp {
     this.net = new NetworkManager();
     this.garage = new GarageProgression();
     this.showroom = new GarageShowroom(document.getElementById('garagePreviewCanvas'));
+    this.missions = new MissionManager();
     this.coins = new CoinManager();
+    this.garageTab = 'upgrades';
+    this.nearMissCooldowns = new Map();
+    this.airportVisited = false;
     this.world = new DynamicCityWorld();
     this.renderer = new Renderer(this.canvas, this.minimapCanvas);
 
@@ -97,6 +110,10 @@ class GameApp {
       garageOverlay: document.getElementById('garageOverlay'),
       garageCoins: document.getElementById('garageCoins'),
       garageGrid: document.getElementById('garageGrid'),
+      garageTuningPanel: document.getElementById('garageTuningPanel'),
+      tabGarageUpgrades: document.getElementById('tabGarageUpgrades'),
+      tabGarageTuning: document.getElementById('tabGarageTuning'),
+      missionsStrip: document.getElementById('missionsStrip'),
       pauseSessionCoins: document.getElementById('pauseSessionCoins'),
       finishCoinsBanner: document.getElementById('finishCoinsBanner'),
       hudDriftBadge: document.getElementById('hudDriftBadge'),
@@ -206,16 +223,28 @@ class GameApp {
     if (this.ui.menuVersionText) this.ui.menuVersionText.textContent = CONFIG.VERSION;
     if (this.ui.menuLastChange) this.ui.menuLastChange.textContent = CONFIG.LAST_CHANGE;
     this._syncCoinUI();
+    this._renderMissions();
 
     // Garage Modal Buttons (Main Menu, Pause Screen, Finish Screen!)
     document.getElementById('btnOpenGarage')?.addEventListener('click', () => this._openGarage());
     document.getElementById('btnPauseGarage')?.addEventListener('click', () => this._openGarage());
     document.getElementById('btnFinishGarage')?.addEventListener('click', () => this._openGarage());
     document.getElementById('btnCloseGarage')?.addEventListener('click', () => this._closeGarage());
+    this.ui.tabGarageUpgrades?.addEventListener('click', () => {
+      this.garageTab = 'upgrades';
+      this._renderGarage();
+    });
+    this.ui.tabGarageTuning?.addEventListener('click', () => {
+      this.garageTab = 'tuning';
+      this._renderGarage();
+    });
     document.getElementById('btnResetGarage')?.addEventListener('click', () => {
-      if (confirm('Nollataanko kassa ja kaikki Autotallin viritykset alkuun (0 €)?')) {
+      if (confirm('Nollataanko kassa, haasteet ja kaikki Autotallin viritykset alkuun (0 €)?')) {
         this.garage.resetSave();
+        this.missions.reset();
+        this.selectedColorIdx = 0;
         this._renderGarage();
+        this._renderMissions();
         this.showToast('🔄 Tallennus nollattu — aloita alusta 0 €:lla!');
       }
     });
@@ -463,7 +492,7 @@ class GameApp {
       });
     });
 
-    CONFIG.CAR_COLORS.forEach((col, idx) => {
+    CONFIG.CAR_COLORS.slice(0, 6).forEach((col, idx) => {
       const dot = document.createElement('button');
       dot.className = 'color-dot' + (idx === this.selectedColorIdx ? ' active' : '');
       dot.style.background = col.body;
@@ -741,16 +770,63 @@ class GameApp {
   _closeGarage() {
     this.ui.garageOverlay?.classList.add('hidden');
     this._syncCoinUI();
-    // Apply newly purchased upgrades immediately if paused mid-drive!
+    this._renderMissions();
+    // Apply newly purchased upgrades, downgrades & visual tuning immediately if paused mid-drive!
     if (this.playerCar) {
       const stats = this.garage.getCarStats();
       this.playerCar.upgrades = stats;
       this.playerCar.impactKeepMult = stats.impactKeepMult;
+      this.playerCar.color = CONFIG.CAR_COLORS[this.selectedColorIdx] || CONFIG.CAR_COLORS[0];
     }
+  }
+
+  _renderMissions() {
+    if (!this.ui.missionsStrip) return;
+    this.ui.missionsStrip.innerHTML = this.missions.active
+      .map((m) => {
+        const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+        return `
+          <div class="mission-chip">
+            <div class="mission-top">
+              <span>🎯 ${m.label}</span>
+              <span class="mission-reward">+${m.reward} €</span>
+            </div>
+            <div class="mission-bar-bg"><div class="mission-bar-fill" style="width:${pct}%"></div></div>
+            <div class="mission-prog">${m.progress} / ${m.target}</div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  _recordMission(event, value = 1) {
+    const done = this.missions.record(event, value);
+    if (!done.length) return;
+    for (const m of done) {
+      this.garage.addCoins(m.reward);
+      this.sound.playLapFanfare(true);
+      this.showToast(`🎯 HAASTE SUORITETTU: ${m.label} (+${formatCoins(m.reward)})!`, 0.2);
+      if (this.playerCar) {
+        this.coins.addPopup(this.playerCar.x, this.playerCar.y, `🎯 +${m.reward} €`, '#4ade80');
+      }
+    }
+    this._syncCoinUI();
+    this._renderMissions();
   }
 
   _renderGarage() {
     this._syncCoinUI();
+    const isTuning = this.garageTab === 'tuning';
+    this.ui.tabGarageUpgrades?.classList.toggle('active', !isTuning);
+    this.ui.tabGarageTuning?.classList.toggle('active', isTuning);
+    this.ui.garageGrid?.classList.toggle('hidden', isTuning);
+    this.ui.garageTuningPanel?.classList.toggle('hidden', !isTuning);
+
+    if (isTuning) {
+      this._renderGarageTuning();
+      return;
+    }
+
     if (!this.ui.garageGrid) return;
     this.ui.garageGrid.innerHTML = '';
 
@@ -759,6 +835,8 @@ class GameApp {
       const nextCost = this.garage.getNextCost(def.id);
       const canBuy = this.garage.canAfford(def.id);
       const isMax = nextCost === null;
+      const downCost = this.garage.getDowngradeCost(def.id);
+      const canDown = this.garage.canAffordDowngrade(def.id);
 
       const card = document.createElement('div');
       card.className = 'upgrade-card';
@@ -772,7 +850,14 @@ class GameApp {
       const btnText = isMax ? 'MAX TASO ✓' : `VIRITÄ • ${formatCoins(nextCost)}`;
       const partLabel = isMax
         ? `✓ ${def.partNames[MAX_UPGRADE_LEVEL]}`
-        : `🔩 Seuraava osa: ${def.partNames[lv + 1]}`;
+        : `🔩 Seuraava: ${def.partNames[lv + 1]}`;
+
+      const downBtnHtml =
+        downCost !== null
+          ? `<button class="upgrade-down-btn" type="button" title="Pura 1 taso alaspäin (maksaa 50% virityshinnasta)" ${
+              !canDown ? 'disabled' : ''
+            }>⬇️ Pura • ${formatCoins(downCost)}</button>`
+          : '';
 
       card.innerHTML = `
         <div class="upgrade-top">
@@ -782,7 +867,10 @@ class GameApp {
         <div class="upgrade-part-badge">${partLabel}</div>
         <div class="upgrade-stat">${lv > 0 ? def.statText(lv) : def.desc}</div>
         <div class="upgrade-bars">${barsHtml}</div>
-        <button class="upgrade-buy-btn ${btnClass}" type="button" ${isMax || !canBuy ? 'disabled' : ''}>${btnText}</button>
+        <div class="upgrade-actions">
+          <button class="upgrade-buy-btn ${btnClass}" type="button" ${isMax || !canBuy ? 'disabled' : ''}>${btnText}</button>
+          ${downBtnHtml}
+        </div>
       `;
 
       const buyBtn = card.querySelector('.upgrade-buy-btn');
@@ -797,26 +885,143 @@ class GameApp {
           }
         });
       }
+
+      const downBtn = card.querySelector('.upgrade-down-btn');
+      if (canDown && downBtn) {
+        downBtn.addEventListener('click', () => {
+          if (this.garage.downgrade(def.id)) {
+            const newLv = this.garage.getLevel(def.id);
+            this.sound.playCollision(0.45);
+            this.showroom.triggerInstallEffect(def.id, `⬇️ ${def.name} purettu tasolle ${newLv}`);
+            this._renderGarage();
+            this.showToast(`⬇️ ${def.name} purettu tasolle ${newLv} (-${formatCoins(downCost)})`);
+          }
+        });
+      }
+
       this.ui.garageGrid.appendChild(card);
     }
   }
 
-  _rewardCoins(amount, x, y, popupText = null) {
+  _renderGarageTuning() {
+    const panel = this.ui.garageTuningPanel;
+    if (!panel) return;
+    panel.innerHTML = '';
+
+    // 1. AUTON VÄRI (Paints — including unlockable premium paints!)
+    const paintBlock = document.createElement('div');
+    paintBlock.innerHTML = `<div class="tune-section-title">🎨 AUTON VÄRI</div><div class="tune-row"></div>`;
+    const paintRow = paintBlock.querySelector('.tune-row');
+    CONFIG.CAR_COLORS.forEach((col, idx) => {
+      const owned = this.garage.isPaintOwned(idx);
+      const cost = this.garage.getPaintCost(idx);
+      const active = this.selectedColorIdx === idx;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `tune-chip ${active ? 'active' : ''} ${!owned ? 'locked' : ''}`;
+      btn.innerHTML = `<i class="tune-swatch" style="background:${col.body}"></i>${col.name}${
+        owned ? '' : ` • ${formatCoins(cost)}`
+      }`;
+      btn.addEventListener('click', () => {
+        if (!owned) {
+          if (!this.garage.buyPaint(idx)) {
+            this.showToast(`Tarvitset ${formatCoins(cost)} tähän väriin!`);
+            return;
+          }
+          this.sound.playUpgrade();
+          this.showroom.triggerInstallEffect('engine', `🎨 ${col.name} maalattu!`);
+        } else {
+          this.sound.playPickup();
+        }
+        this.selectedColorIdx = idx;
+        this.ui.colorPicker?.querySelectorAll('.color-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+        this.net.setLocalProfile(this.ui.wlNameInput?.value || '', idx);
+        this._renderGarage();
+      });
+      paintRow.appendChild(btn);
+    });
+    panel.appendChild(paintBlock);
+
+    // 2. VAUHTIRAIDAT & KATTOTEIPPAUKSET (Racing Stripes!)
+    const stripeBlock = document.createElement('div');
+    stripeBlock.innerHTML = `<div class="tune-section-title">🏁 VAUHTIRAIDAT &amp; TEIPPAUS</div><div class="tune-row"></div>`;
+    const stripeRow = stripeBlock.querySelector('.tune-row');
+    STRIPE_DEFS.forEach((st) => {
+      const owned = this.garage.isStripeOwned(st.id);
+      const active = this.garage.tuning.stripe === st.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `tune-chip ${active ? 'active' : ''} ${!owned ? 'locked' : ''}`;
+      btn.textContent = `${st.icon} ${st.name}${owned ? '' : ` • ${formatCoins(st.cost)}`}`;
+      btn.addEventListener('click', () => {
+        if (!this.garage.selectOrBuyStripe(st.id)) {
+          this.showToast(`Tarvitset ${formatCoins(st.cost)} tähän teippaukseen!`);
+          return;
+        }
+        if (!owned) {
+          this.sound.playUpgrade();
+          this.showroom.triggerInstallEffect('engine', `${st.icon} ${st.name} asennettu!`);
+        } else {
+          this.sound.playPickup();
+        }
+        this._renderGarage();
+      });
+      stripeRow.appendChild(btn);
+    });
+    panel.appendChild(stripeBlock);
+
+    // 3. VANTEET (Custom Rims!)
+    const rimBlock = document.createElement('div');
+    rimBlock.innerHTML = `<div class="tune-section-title">🛞 VANTEET</div><div class="tune-row"></div>`;
+    const rimRow = rimBlock.querySelector('.tune-row');
+    RIM_DEFS.forEach((rm) => {
+      const owned = this.garage.isRimOwned(rm.id);
+      const active = this.garage.tuning.rim === rm.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `tune-chip ${active ? 'active' : ''} ${!owned ? 'locked' : ''}`;
+      btn.innerHTML = `<i class="tune-swatch" style="background:${rm.color}"></i>${rm.name}${
+        owned ? '' : ` • ${formatCoins(rm.cost)}`
+      }`;
+      btn.addEventListener('click', () => {
+        if (!this.garage.selectOrBuyRim(rm.id)) {
+          this.showToast(`Tarvitset ${formatCoins(rm.cost)} näihin vanteisiin!`);
+          return;
+        }
+        if (!owned) {
+          this.sound.playUpgrade();
+          this.showroom.triggerInstallEffect('tires', `🛞 ${rm.name} asennettu!`);
+        } else {
+          this.sound.playPickup();
+        }
+        this._renderGarage();
+      });
+      rimRow.appendChild(btn);
+    });
+    panel.appendChild(rimBlock);
+  }
+
+  _rewardCoins(amount, x, y, popupText = null, isStreetWin = false) {
     const gained = this.garage.addCoins(amount);
     if (gained <= 0) return;
     this._syncCoinUI();
     if (isFinite(x) && isFinite(y)) {
       this.coins.addPopup(x, y, popupText || `+${gained} €`, '#4ade80');
     }
+    if (isStreetWin) this._recordMission('street_win', 1);
+    else if (popupText && popupText.includes('POLIISIPAKO')) this._recordMission('police_escape', 1);
   }
 
-  _handleDriftBank(score, x, y) {
+  _handleDriftBank(score, x, y, mult = 1) {
     const stats = this.garage.getCarStats();
     const earned = Math.max(4, Math.round(score * 0.035 * stats.driftCoinMult));
     this.garage.addCoins(earned);
     this._syncCoinUI();
     this.sound.playCashRegister();
-    this.coins.addPopup(x, y, `SLADI +${earned} €`, '#fde047');
+    const multTag = mult > 1 ? ` ×${mult}` : '';
+    this.coins.addPopup(x, y, `SLADI${multTag} +${earned} €`, '#fde047');
+    this._recordMission('drift_single', score);
+    if (mult > 1) this._recordMission('combo_mult', mult);
   }
 
   openMenu() {
@@ -910,6 +1115,8 @@ class GameApp {
     this.streetRace.reset();
     this.coins.clear();
     this.garage.resetSession();
+    this.nearMissCooldowns.clear();
+    this.airportVisited = false;
     this.cars = [];
     this.players = [];
     this.remoteCars.clear();
@@ -917,7 +1124,7 @@ class GameApp {
     this.finishGraceTimer = -1;
 
     const myUpgrades = this.garage.getCarStats();
-    const onDriftBank = (score, x, y) => this._handleDriftBank(score, x, y);
+    const onDriftBank = (score, x, y, mult) => this._handleDriftBank(score, x, y, mult);
 
     const isNetMP = this.net.isActive;
     const is2P = !isNetMP && this.playerCount === 2;
@@ -1459,9 +1666,15 @@ class GameApp {
 
     if (p.driftComboScore > 15) {
       this.ui.hudDriftBadge.classList.remove('hidden');
+      const mult = p.comboMult || 1;
+      const multStr = mult > 1 ? ` ×${mult}` : '';
       this.ui.hudDriftText.textContent =
-        p.driftComboScore > 320 ? 'MEGA SLADI!' : p.driftComboScore > 150 ? 'SUPER SLADI!' : 'SLADI!';
-      this.ui.hudDriftPoints.textContent = `+${p.driftComboScore}`;
+        p.driftComboScore > 320
+          ? `MEGA SLADI${multStr}!`
+          : p.driftComboScore > 150
+          ? `SUPER SLADI${multStr}!`
+          : `SLADI${multStr}!`;
+      this.ui.hudDriftPoints.textContent = `+${Math.round(p.driftComboScore * mult)}`;
     } else {
       this.ui.hudDriftBadge.classList.add('hidden');
     }
@@ -1629,7 +1842,8 @@ class GameApp {
         maintainFreemodeTraffic(this.world, this.playerCar, this.cars, 18);
       }
       this.coins.maintainFreemode(this.world, this.playerCar, dt);
-      const onCoinReward = (amt, x, y, lbl) => this._rewardCoins(amt, x, y, lbl);
+      const onCoinReward = (amt, x, y, lbl, isStreetWin) =>
+        this._rewardCoins(amt, x, y, lbl, isStreetWin);
       this.police.update(
         dt,
         this.playerCar,
@@ -1657,8 +1871,47 @@ class GameApp {
       }
     }
 
-    // Update collectible Joensuu coins & rising "+25 €" popups in ALL modes!
-    this.coins.update(dt, this.playerCar, this.garage, this.sound, this.mode === 'race');
+    // Update collectible Joensuu coins & rising popups in ALL modes!
+    this.coins.update(dt, this.playerCar, this.garage, this.sound, this.mode === 'race', () => {
+      this._recordMission('coin', 1);
+    });
+
+    // Addictive Driving Hooks: Near-Miss Traffic Combos, Speed & Airport Missions!
+    if (this.playerCar && !this.playerCar.hazardState) {
+      const p = this.playerCar;
+      const kmh = p.speed * CONFIG.SPEED_TO_KMH;
+      if (kmh >= 100 && this.frameCount % 10 === 0) {
+        this._recordMission('speed_kmh', kmh);
+      }
+      if (!this.airportVisited && this.frameCount % 15 === 0 && isInsideAirportTarmac(p.x, p.y)) {
+        this.airportVisited = true;
+        this._recordMission('airport', 1);
+      }
+
+      // Near-Miss detection: skimming fast past traffic boosts combo multiplier (x1 -> x5) + pays +8 €!
+      if (kmh >= 52) {
+        const nowT = this.elapsedTime;
+        for (let i = 0; i < this.cars.length; i++) {
+          const other = this.cars[i];
+          if (other.role !== 'traffic' && other.role !== 'police') continue;
+          const dist = Math.hypot(other.x - p.x, other.y - p.y);
+          if (dist > CONFIG.CAR_RADIUS * 2.05 && dist < 6.4) {
+            const lastT = this.nearMissCooldowns.get(other.id) || -99;
+            if (nowT - lastT > 3.5) {
+              this.nearMissCooldowns.set(other.id, nowT);
+              p.boostCombo(90);
+              const bonus = 8;
+              this.garage.addCoins(bonus);
+              this._syncCoinUI();
+              this.sound.playCoin(Math.min(7, p.comboMult + 2));
+              this.coins.addPopup(p.x, p.y, `⚡ LÄHELTÄ PITI! ×${p.comboMult} (+${bonus} €)`, '#38bdf8');
+              this._recordMission('nearmiss', 1);
+              this._recordMission('combo_mult', p.comboMult);
+            }
+          }
+        }
+      }
+    }
 
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
@@ -1687,6 +1940,11 @@ class GameApp {
       (impact) => {
         this.renderer.addShake(impact * 0.55, 0);
         if (isSplit) this.renderer.addShake(impact * 0.4, 1);
+        // Risk vs Reward: hard crash breaks an unbanked drift combo!
+        if (impact > 0.55 && this.playerCar && this.playerCar.driftComboScore > 120) {
+          this.playerCar.breakCombo();
+          this.coins.addPopup(this.playerCar.x, this.playerCar.y, '💥 COMBO MENI!', '#f87171');
+        }
       },
       (otherCar, impact) => {
         if (this.mode === 'free' && impact > 11 && otherCar.role !== 'player' && otherCar.role !== 'remote') {
@@ -1764,7 +2022,12 @@ class GameApp {
 
     try {
       if (this.ui.garageOverlay && !this.ui.garageOverlay.classList.contains('hidden')) {
-        this.showroom.render(dt, CONFIG.CAR_COLORS[this.selectedColorIdx], this.garage.upgrades);
+        this.showroom.render(
+          dt,
+          CONFIG.CAR_COLORS[this.selectedColorIdx],
+          this.garage.upgrades,
+          this.garage.getCarStats().tuning
+        );
       }
       if (this.world.loadedSectors.size > 0) {
         const renderPlayers = this.state === 'menu' ? [] : this.players;

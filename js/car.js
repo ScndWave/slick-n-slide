@@ -84,9 +84,10 @@ export class Car {
     this.lapStartTime = 0;
     this.bestLapTime = Infinity;
 
-    // Drift combo scoring
+    // Drift combo scoring + Risk/Reward Multiplier (x1 -> x5!)
     this.driftComboScore = 0;
     this.driftComboTimer = 0;
+    this.comboMult = 1;
     this.totalDriftScore = 0;
     this.bestDriftCombo = 0;
 
@@ -197,6 +198,20 @@ export class Car {
 
   triggerTurbo(duration = CONFIG.TURBO_DURATION) {
     this.turboTimer = Math.max(this.turboTimer, duration);
+  }
+
+  boostCombo(pts = 80) {
+    this.driftComboScore += pts;
+    this.comboMult = Math.min(5, this.comboMult + 1);
+    this.driftComboTimer = 2.0;
+  }
+
+  breakCombo() {
+    const lost = this.driftComboScore * this.comboMult;
+    this.driftComboScore = 0;
+    this.driftComboTimer = 0;
+    this.comboMult = 1;
+    return lost;
   }
 
   update(dt, world, particles, sound) {
@@ -432,18 +447,24 @@ export class Car {
       if (this.driftAmount > 0.22 && !isSpinning && !isOilSlip && this.speed > 8.5) {
         const pts = Math.round(this.driftAmount * this.speed * 6.5 * dt);
         this.driftComboScore += pts;
-        this.driftComboTimer = 1.25;
+        this.driftComboTimer = 1.65;
+        // Escalate combo multiplier naturally on long sustained slides!
+        if (this.driftComboScore > 900) this.comboMult = Math.max(this.comboMult, 4);
+        else if (this.driftComboScore > 480) this.comboMult = Math.max(this.comboMult, 3);
+        else if (this.driftComboScore > 220) this.comboMult = Math.max(this.comboMult, 2);
       } else if (this.driftComboTimer > 0) {
         this.driftComboTimer -= dt;
         if (this.driftComboTimer <= 0 && this.driftComboScore > 0) {
-          const banked = this.driftComboScore;
+          const mult = this.comboMult;
+          const banked = Math.round(this.driftComboScore * mult);
           this.totalDriftScore += banked;
           if (banked > this.bestDriftCombo) {
             this.bestDriftCombo = banked;
           }
           this.driftComboScore = 0;
+          this.comboMult = 1;
           if (banked >= 120) {
-            this.onDriftBank?.(banked, this.x, this.y);
+            this.onDriftBank?.(banked, this.x, this.y, mult);
           }
         }
       }

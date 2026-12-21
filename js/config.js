@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.9.5',
+  VERSION: 'v2.0.0',
   LAST_CHANGE:
-    '🔧 Visuaalinen Autotalli (näet vaihtuvat osat Mini Cooperissa heti + kaduilla 3D:nä: ahdin, GT-siipi, rallivanteet, karjarauta & ohjusputket!) + tiukempi, koukuttavampi rahatalous!',
+    '🎨 Autotallin tuunaus (värit, vauhtiraidat, ruutukatto, liekit & vanteet) + 50% downgrade, oikeat 3D-sillat (kaiteet & valopylväät!), kovemmat katukisat, Läheltä piti ×5 -combo & Joensuu-haasteet!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
@@ -128,6 +128,9 @@ export const CONFIG = {
     { id: 'yellow', name: 'Volcanic Yellow', body: '#eab308', roof: '#111827', stripe: '#111827', dark: '#a16207' },
     { id: 'orange', name: 'Solaris Orange', body: '#ea580c', roof: '#111827', stripe: '#111827', dark: '#9a3412' },
     { id: 'purple', name: 'Midnight Purple', body: '#7e22ce', roof: '#f8fafc', stripe: '#fde047', dark: '#581c87' },
+    { id: 'stealth', name: 'Mattamusta JCW', body: '#1e293b', roof: '#dc2626', stripe: '#ef4444', dark: '#090d14' },
+    { id: 'gold', name: 'Kromikulta', body: '#f59e0b', roof: '#0f172a', stripe: '#fef08a', dark: '#b45309' },
+    { id: 'neonpink', name: 'Neon-Pinkki', body: '#ec4899', roof: '#0f172a', stripe: '#22d3ee', dark: '#9d174d' },
   ],
 
   POLICE_COLOR: {

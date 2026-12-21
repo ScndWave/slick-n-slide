@@ -1,6 +1,8 @@
 /**
- * Persistent Coin Economy & Hill Climb Racing-style Garage Upgrades!
- * Balanced progression curve + physical visual car parts unlocked at every upgrade tier!
+ * Persistent Coin Economy, Garage Upgrades, 50%-Cost Downgrades & Visual Car Tuning!
+ * - Upgrades: Moottori, Sladirenkaat, Nitro/Turbo, Aseet & Panssari (Lv 0..5)
+ * - Downgrades: Remove 1 level for 50% of that level's upgrade price!
+ * - Visual Tuning: Body Paints, Racing Stripes (incl. Checkered Roof & Flames!), Custom Rims!
  */
 
 const SAVE_KEY = 'slick_joensuu_garage_v1';
@@ -72,6 +74,24 @@ export const UPGRADE_DEFS = [
   },
 ];
 
+export const STRIPE_DEFS = [
+  { id: 'twin', name: 'Klassiset tuplaraidat', cost: 0, icon: '║' },
+  { id: 'none', name: 'Ei raitoja (Clean)', cost: 0, icon: '⬜' },
+  { id: 'center', name: 'Viper-keskiraita', cost: 180, icon: '┃' },
+  { id: 'checkered', name: 'Ruutulippukatto', cost: 380, icon: '🏁' },
+  { id: 'flames', name: 'Hot-Rod Liekit', cost: 650, icon: '🔥' },
+];
+
+export const RIM_DEFS = [
+  { id: 'stock', name: 'Vakio Hopea', cost: 0, color: '#cbd5e1', spokes: 5 },
+  { id: 'black', name: 'Musta Sport 5-puola', cost: 220, color: '#334155', spokes: 5 },
+  { id: 'gold', name: 'Kultainen Ralli (OZ)', cost: 480, color: '#facc15', spokes: 6 },
+  { id: 'chrome', name: 'Kromi Deep-Dish', cost: 780, color: '#f8fafc', spokes: 8 },
+  { id: 'cyan', name: 'Neon-Turkoosi Drift', cost: 1150, color: '#22d3ee', spokes: 6 },
+];
+
+export const PAINT_UNLOCK_COSTS = [0, 0, 0, 0, 0, 0, 450, 850, 1200];
+
 export const MAX_UPGRADE_LEVEL = 5;
 
 export class GarageProgression {
@@ -84,6 +104,13 @@ export class GarageProgression {
       tires: 0,
       turbo: 0,
       armor: 0,
+    };
+    this.tuning = {
+      stripe: 'twin',
+      rim: 'stock',
+      ownedStripes: ['twin', 'none'],
+      ownedRims: ['stock'],
+      ownedPaints: [0, 1, 2, 3, 4, 5],
     };
     this._load();
   }
@@ -108,6 +135,19 @@ export class GarageProgression {
           }
         }
       }
+      if (data.tuning && typeof data.tuning === 'object') {
+        if (typeof data.tuning.stripe === 'string') this.tuning.stripe = data.tuning.stripe;
+        if (typeof data.tuning.rim === 'string') this.tuning.rim = data.tuning.rim;
+        if (Array.isArray(data.tuning.ownedStripes)) {
+          this.tuning.ownedStripes = Array.from(new Set(['twin', 'none', ...data.tuning.ownedStripes]));
+        }
+        if (Array.isArray(data.tuning.ownedRims)) {
+          this.tuning.ownedRims = Array.from(new Set(['stock', ...data.tuning.ownedRims]));
+        }
+        if (Array.isArray(data.tuning.ownedPaints)) {
+          this.tuning.ownedPaints = Array.from(new Set([0, 1, 2, 3, 4, 5, ...data.tuning.ownedPaints]));
+        }
+      }
     } catch {
       // Ignore storage errors
     }
@@ -122,6 +162,7 @@ export class GarageProgression {
           coins: this.coins,
           totalEarned: this.totalEarned,
           upgrades: this.upgrades,
+          tuning: this.tuning,
         })
       );
     } catch {
@@ -134,6 +175,13 @@ export class GarageProgression {
     this.totalEarned = 0;
     this.sessionCoins = 0;
     this.upgrades = { engine: 0, tires: 0, turbo: 0, armor: 0 };
+    this.tuning = {
+      stripe: 'twin',
+      rim: 'stock',
+      ownedStripes: ['twin', 'none'],
+      ownedRims: ['stock'],
+      ownedPaints: [0, 1, 2, 3, 4, 5],
+    };
     this._save();
   }
 
@@ -163,8 +211,24 @@ export class GarageProgression {
     return def.costs[lv];
   }
 
+  /**
+   * Downgrade costs 50% of the upgrade price of the level being removed!
+   */
+  getDowngradeCost(id) {
+    const def = UPGRADE_DEFS.find((u) => u.id === id);
+    if (!def) return null;
+    const lv = this.getLevel(id);
+    if (lv <= 0) return null;
+    return Math.round(def.costs[lv - 1] * 0.5);
+  }
+
   canAfford(id) {
     const cost = this.getNextCost(id);
+    return cost !== null && this.coins >= cost;
+  }
+
+  canAffordDowngrade(id) {
+    const cost = this.getDowngradeCost(id);
     return cost !== null && this.coins >= cost;
   }
 
@@ -181,8 +245,75 @@ export class GarageProgression {
     return true;
   }
 
+  downgrade(id) {
+    const cost = this.getDowngradeCost(id);
+    if (cost === null || this.coins < cost) return false;
+    this.coins -= cost;
+    this.upgrades[id] = Math.max(0, this.getLevel(id) - 1);
+    this._save();
+    return true;
+  }
+
+  // --- VISUAL TUNING (Paints, Racing Stripes, Custom Rims) ---
+  isPaintOwned(idx) {
+    return this.tuning.ownedPaints.includes(idx) || (PAINT_UNLOCK_COSTS[idx] || 0) === 0;
+  }
+
+  getPaintCost(idx) {
+    if (this.isPaintOwned(idx)) return 0;
+    return PAINT_UNLOCK_COSTS[idx] || 500;
+  }
+
+  buyPaint(idx) {
+    if (this.isPaintOwned(idx)) return true;
+    const cost = this.getPaintCost(idx);
+    if (this.coins < cost) return false;
+    this.coins -= cost;
+    this.tuning.ownedPaints.push(idx);
+    this._save();
+    return true;
+  }
+
+  isStripeOwned(id) {
+    return this.tuning.ownedStripes.includes(id);
+  }
+
+  selectOrBuyStripe(id) {
+    const def = STRIPE_DEFS.find((s) => s.id === id);
+    if (!def) return false;
+    if (!this.isStripeOwned(id)) {
+      if (this.coins < def.cost) return false;
+      this.coins -= def.cost;
+      this.tuning.ownedStripes.push(id);
+    }
+    this.tuning.stripe = id;
+    this._save();
+    return true;
+  }
+
+  isRimOwned(id) {
+    return this.tuning.ownedRims.includes(id);
+  }
+
+  selectOrBuyRim(id) {
+    const def = RIM_DEFS.find((r) => r.id === id);
+    if (!def) return false;
+    if (!this.isRimOwned(id)) {
+      if (this.coins < def.cost) return false;
+      this.coins -= def.cost;
+      this.tuning.ownedRims.push(id);
+    }
+    this.tuning.rim = id;
+    this._save();
+    return true;
+  }
+
+  getRimDef() {
+    return RIM_DEFS.find((r) => r.id === this.tuning.rim) || RIM_DEFS[0];
+  }
+
   /**
-   * Returns tangible physics, gameplay & visual level info applied to the player's Mini Cooper!
+   * Returns tangible physics, gameplay & visual level/tuning info applied to the player's Mini Cooper!
    */
   getCarStats() {
     const eng = this.getLevel('engine');
@@ -192,6 +323,10 @@ export class GarageProgression {
 
     return {
       levels: { engine: eng, tires: tir, turbo: trb, armor: arm },
+      tuning: {
+        stripe: this.tuning.stripe,
+        rim: this.getRimDef(),
+      },
       speedMult: 1 + eng * 0.045,
       accelMult: 1 + eng * 0.075,
       driftSteerMult: 1 + tir * 0.05,

@@ -335,6 +335,7 @@ export class Renderer {
       isSplit,
     };
 
+    this._drawBridges3D(ctx, world, minX, minY, maxX, maxY, proj);
     this._drawScene3D(ctx, world, cars, minX, minY, maxX, maxY, proj, focusCar, timeSec);
     drawSpecialLandmarks3D(
       ctx,
@@ -431,6 +432,117 @@ export class Renderer {
       y: proj.anchorY + (ry + ry * extrude) * proj.zoom,
       depth: -(rx * rx + ry * ry),
     };
+  }
+
+  /**
+   * Draws unmistakable 3D raised steel bridge guardrails, stanchion posts & glowing bridge streetlamps
+   * along both sides of every Joensuu bridge over Pielisjoki & canals!
+   */
+  _drawBridges3D(ctx, world, minX, minY, maxX, maxY, proj) {
+    if (!proj.isChase) return;
+    const vp = proj.vp;
+    ctx.save();
+
+    for (let i = 0; i < world.roads.length; i++) {
+      const r = world.roads[i];
+      if (!r.br || !r.pts || r.pts.length < 2) continue;
+      if (!world._polyNearBox(r.pts, minX - 20, minY - 20, maxX + 20, maxY + 20)) continue;
+
+      const half = world._getRoadWidth(r) * 0.5 + 1.9;
+      let accum = 0;
+
+      for (let k = 0; k < r.pts.length - 1; k++) {
+        const a = r.pts[k];
+        const b = r.pts[k + 1];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const segLen = Math.hypot(dx, dy);
+        if (segLen < 1.0) continue;
+        const nx = -dy / segLen;
+        const ny = dx / segLen;
+
+        for (const side of [-1, 1]) {
+          const ax = a[0] + nx * half * side;
+          const ay = a[1] + ny * half * side;
+          const bx = b[0] + nx * half * side;
+          const by = b[1] + ny * half * side;
+
+          const aBot = this._worldToScreen(ax, ay, 0, proj);
+          const bBot = this._worldToScreen(bx, by, 0, proj);
+          if (
+            Math.max(aBot.x, bBot.x) < vp.x - 40 ||
+            Math.min(aBot.x, bBot.x) > vp.x + vp.w + 40 ||
+            Math.max(aBot.y, bBot.y) < vp.y - 40 ||
+            Math.min(aBot.y, bBot.y) > vp.y + vp.h + 40
+          ) {
+            continue;
+          }
+
+          const aTop = this._worldToScreen(ax, ay, 1.85, proj);
+          const bTop = this._worldToScreen(bx, by, 1.85, proj);
+          const aMid = this._worldToScreen(ax, ay, 0.95, proj);
+          const bMid = this._worldToScreen(bx, by, 0.95, proj);
+
+          // Translucent steel railing panel shadow
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+          ctx.beginPath();
+          ctx.moveTo(aBot.x, aBot.y);
+          ctx.lineTo(bBot.x, bBot.y);
+          ctx.lineTo(bTop.x, bTop.y);
+          ctx.lineTo(aTop.x, aTop.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // Crisp silver-white top & mid bridge guardrails!
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = Math.max(1.8, proj.zoom * 0.24);
+          ctx.beginPath();
+          ctx.moveTo(aTop.x, aTop.y);
+          ctx.lineTo(bTop.x, bTop.y);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = Math.max(1.1, proj.zoom * 0.14);
+          ctx.beginPath();
+          ctx.moveTo(aMid.x, aMid.y);
+          ctx.lineTo(bMid.x, bMid.y);
+          ctx.stroke();
+
+          // Vertical steel railing posts every ~12m + tall glowing yellow bridge streetlamps every ~36m!
+          const steps = Math.max(1, Math.floor(segLen / 12));
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const px = ax + (bx - ax) * t;
+            const py = ay + (by - ay) * t;
+            const pBot = this._worldToScreen(px, py, 0, proj);
+            const pTop = this._worldToScreen(px, py, 1.9, proj);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(pBot.x, pBot.y);
+            ctx.lineTo(pTop.x, pTop.y);
+            ctx.stroke();
+
+            // Glowing bridge streetlamp on alternating posts!
+            if ((Math.floor((accum + segLen * t) / 36) + (side > 0 ? 1 : 0)) % 2 === 0 && s % 3 === 0) {
+              const lampTop = this._worldToScreen(px, py, 6.8, proj);
+              ctx.strokeStyle = '#94a3b8';
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.moveTo(pTop.x, pTop.y);
+              ctx.lineTo(lampTop.x, lampTop.y);
+              ctx.stroke();
+              ctx.fillStyle = '#fef08a';
+              ctx.beginPath();
+              ctx.arc(lampTop.x, lampTop.y, Math.max(2.4, proj.zoom * 0.34), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        accum += segLen;
+      }
+    }
+    ctx.restore();
   }
 
   _drawScene3D(ctx, world, cars, minX, minY, maxX, maxY, proj, focusCar, timeSec) {
@@ -577,7 +689,8 @@ export class Renderer {
       );
     }
 
-    // 3. Wide-stance Mini Cooper corner wheels (chunky & clearly visible!)
+    // 3. Wide-stance Mini Cooper corner wheels (with custom tuned Rim accent color!)
+    const rimAccent = car.upgrades?.tuning?.rim?.color || '#334155';
     for (const [wx, wy] of [
       [L * 0.33, -W * 0.49],
       [L * 0.33, W * 0.49],
@@ -593,7 +706,7 @@ export class Renderer {
         ],
         0.0,
         0.64,
-        ['#111827', '#090d14', '#111827', '#090d14'],
+        ['#111827', rimAccent, '#111827', rimAccent],
         '#1e293b',
         null
       );
@@ -620,14 +733,21 @@ export class Renderer {
       'rgba(10, 15, 25, 0.55)'
     );
 
-    // Classic Mini Cooper Black Wheel-Arch Side Skirt accent + Twin Bonnet Stripes!
+    // Classic Mini Cooper Bonnet Stripes / Center Viper Stripe / Hot-Rod Flames!
+    const stripeStyle = car.upgrades?.tuning?.stripe || 'twin';
     if (isPolice) {
       drawQuad(pt(L * 0.5, -W * 0.47, 1.29), pt(L * 0.5, W * 0.47, 1.29), pt(L * 0.2, W * 0.47, 1.29), pt(L * 0.2, -W * 0.47, 1.29), '#1d4ed8');
       drawQuad(pt(-L * 0.28, -W * 0.47, 1.29), pt(-L * 0.28, W * 0.47, 1.29), pt(-L * 0.5, W * 0.47, 1.29), pt(-L * 0.5, -W * 0.47, 1.29), '#1d4ed8');
     } else if (car.role !== 'traffic' || car.isSportRacer) {
-      // Iconic TWIN Mini Cooper bonnet stripes on the hood!
-      drawQuad(pt(L * 0.48, -W * 0.28, 1.29), pt(L * 0.48, -W * 0.13, 1.29), pt(L * 0.16, -W * 0.13, 1.29), pt(L * 0.16, -W * 0.28, 1.29), car.color.stripe);
-      drawQuad(pt(L * 0.48, W * 0.13, 1.29), pt(L * 0.48, W * 0.28, 1.29), pt(L * 0.16, W * 0.28, 1.29), pt(L * 0.16, W * 0.13, 1.29), car.color.stripe);
+      if (stripeStyle === 'twin' || stripeStyle === 'checkered') {
+        drawQuad(pt(L * 0.48, -W * 0.28, 1.29), pt(L * 0.48, -W * 0.13, 1.29), pt(L * 0.16, -W * 0.13, 1.29), pt(L * 0.16, -W * 0.28, 1.29), car.color.stripe);
+        drawQuad(pt(L * 0.48, W * 0.13, 1.29), pt(L * 0.48, W * 0.28, 1.29), pt(L * 0.16, W * 0.28, 1.29), pt(L * 0.16, W * 0.13, 1.29), car.color.stripe);
+      } else if (stripeStyle === 'center') {
+        drawQuad(pt(L * 0.49, -W * 0.14, 1.29), pt(L * 0.49, W * 0.14, 1.29), pt(L * 0.15, W * 0.14, 1.29), pt(L * 0.15, -W * 0.14, 1.29), car.color.stripe);
+      } else if (stripeStyle === 'flames') {
+        drawQuad(pt(L * 0.49, -W * 0.42, 1.29), pt(L * 0.49, W * 0.42, 1.29), pt(L * 0.26, W * 0.26, 1.29), pt(L * 0.26, -W * 0.26, 1.29), '#f97316');
+        drawQuad(pt(L * 0.48, -W * 0.26, 1.3), pt(L * 0.48, W * 0.26, 1.3), pt(L * 0.34, W * 0.12, 1.3), pt(L * 0.34, -W * 0.12, 1.3), '#fde047');
+      }
     }
 
     // Iconic wide dark Mini front grille + protruding ROUND Chrome Headlights!
@@ -695,9 +815,29 @@ export class Renderer {
       drawQuad(cabBase[f.k], cabBase[f.nk], cabTop[f.nk], cabTop[f.k], glassColors[f.k], '#090d14', 0.95);
     }
 
-    // Contrast FLAT FLOATING MINI ROOF (White or Black!)
+    // Contrast FLAT FLOATING MINI ROOF (Solid, Checkered Flag Roof, or Viper Center Stripe!)
     drawQuad(cabTop[0], cabTop[1], cabTop[2], cabTop[3], roofCol, 'rgba(15, 23, 42, 0.45)', 1.1);
-    if (!isPolice && (car.role !== 'traffic' || car.isSportRacer)) {
+    if (!isPolice && stripeStyle === 'checkered') {
+      // Iconic Mini Cooper Black & White Checkered Flag Roof!
+      for (let rx = 0; rx < 3; rx++) {
+        for (let ry = 0; ry < 3; ry++) {
+          if ((rx + ry) % 2 !== 0) continue;
+          const x0 = L * (0.03 - rx * 0.13);
+          const x1 = L * (0.03 - (rx + 1) * 0.13);
+          const y0 = W * (-0.36 + ry * 0.24);
+          const y1 = W * (-0.36 + (ry + 1) * 0.24);
+          drawQuad(pt(x0, y0, 2.26), pt(x0, y1, 2.26), pt(x1, y1, 2.26), pt(x1, y0, 2.26), '#0f172a');
+        }
+      }
+    } else if (!isPolice && stripeStyle === 'center') {
+      drawQuad(
+        pt(L * 0.04, -W * 0.12, 2.26),
+        pt(L * 0.04, W * 0.12, 2.26),
+        pt(-L * 0.36, W * 0.12, 2.26),
+        pt(-L * 0.36, -W * 0.12, 2.26),
+        car.color.stripe
+      );
+    } else if (!isPolice && (car.role !== 'traffic' || car.isSportRacer)) {
       drawQuad(
         pt(L * 0.0, -W * 0.25, 2.25),
         pt(L * 0.0, W * 0.25, 2.25),

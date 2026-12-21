@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slick-joensuu-v19';
+const CACHE_NAME = 'slick-joensuu-v20';
 const ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const ASSETS = [
   './js/net.js',
   './js/garage.js',
   './js/garageView.js',
+  './js/missions.js',
   './js/coins.js',
   './js/landmarks3d.js',
   './js/physics.js',

@@ -1086,21 +1086,24 @@ export class DynamicCityWorld {
 
     this._drawRoadBatch(ctx, nonBridgeRoads, false);
 
-    // 5. Bridges elevated over water
+    // 5. Realistic Bridges elevated high over Pielisjoki (ZERO round end-caps / "rinkulat"!)
     if (bridgeRoads.length) {
+      // 5a. Deep offset shadow cast down onto the dark river below!
       ctx.save();
-      ctx.translate(2.5, 3.2);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      ctx.translate(5.5, 7.5);
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
       for (const r of bridgeRoads) {
-        const w = Math.max(CONFIG.MIN_ROAD_WIDTH, r.w) * CONFIG.ROAD_WIDTH_SCALE;
+        const w = this._getRoadWidth(r);
         this._tracePolyline(ctx, r.pts);
-        ctx.strokeStyle = 'rgba(0,0,0,0.42)';
-        ctx.lineWidth = w + 3.4;
+        ctx.strokeStyle = 'rgba(2, 10, 22, 0.58)';
+        ctx.lineWidth = w + 5.2;
         ctx.stroke();
       }
       ctx.restore();
-      this._drawRoadBatch(ctx, bridgeRoads, true);
+
+      // 5b. Concrete bridge deck, raised sidewalk edges, expansion joints & side railings ONLY on sides!
+      this._drawBridgeDeckBatch(ctx, bridgeRoads);
     }
 
     ctx.restore();
@@ -1130,6 +1133,92 @@ export class DynamicCityWorld {
     if (r.t === 'runway') return 42.0;
     if (r.t === 'taxiway') return 18.0;
     return Math.max(CONFIG.MIN_ROAD_WIDTH, r.w) * CONFIG.ROAD_WIDTH_SCALE;
+  }
+
+  _drawBridgeDeckBatch(ctx, list) {
+    const P = CONFIG.PALETTE;
+    ctx.save();
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'round';
+
+    // 1. Wide concrete sidewalk / deck apron (flat butt ends -> NO ugly round rings!)
+    for (const r of list) {
+      const w = this._getRoadWidth(r);
+      this._tracePolyline(ctx, r.pts);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = w + 4.2;
+      ctx.stroke();
+    }
+
+    // 2. Crisp elevated bridge road asphalt
+    for (const r of list) {
+      const w = this._getRoadWidth(r);
+      this._tracePolyline(ctx, r.pts);
+      ctx.strokeStyle = '#3b4454';
+      ctx.lineWidth = w;
+      ctx.stroke();
+    }
+
+    // 3. Bridge lane divider lines
+    ctx.setLineDash([5.0, 5.5]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+    ctx.lineWidth = 0.6;
+    for (const r of list) {
+      if (r.w < 9.5) continue;
+      this._tracePolyline(ctx, r.pts);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // 4. Crisp steel guardrails ONLY along the LEFT & RIGHT bridge sides + steel expansion joints at ends!
+    for (const r of list) {
+      const pts = r.pts;
+      if (!pts || pts.length < 2) continue;
+      const half = this._getRoadWidth(r) * 0.5 + 1.9;
+
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const len = Math.hypot(dx, dy);
+        if (len < 0.5) continue;
+        const nx = -dy / len;
+        const ny = dx / len;
+
+        // Left & right steel side-rail beams
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.moveTo(a[0] + nx * half, a[1] + ny * half);
+        ctx.lineTo(b[0] + nx * half, b[1] + ny * half);
+        ctx.moveTo(a[0] - nx * half, a[1] - ny * half);
+        ctx.lineTo(b[0] - nx * half, b[1] - ny * half);
+        ctx.stroke();
+
+        // Dark outer steel trim
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(a[0] + nx * (half + 0.6), a[1] + ny * (half + 0.6));
+        ctx.lineTo(b[0] + nx * (half + 0.6), b[1] + ny * (half + 0.6));
+        ctx.moveTo(a[0] - nx * (half + 0.6), a[1] - ny * (half + 0.6));
+        ctx.lineTo(b[0] - nx * (half + 0.6), b[1] - ny * (half + 0.6));
+        ctx.stroke();
+
+        // Steel expansion joints at bridge deck transitions (gives unmistakable bridge feel!)
+        if (i === 0 || i === pts.length - 2) {
+          const ex = i === 0 ? a : b;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(ex[0] + nx * (half - 1.2), ex[1] + ny * (half - 1.2));
+          ctx.lineTo(ex[0] - nx * (half - 1.2), ex[1] - ny * (half - 1.2));
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
   }
 
   _drawRoadBatch(ctx, list, isBridge) {

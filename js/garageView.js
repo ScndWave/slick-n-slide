@@ -47,7 +47,7 @@ export class GarageShowroom {
     }
   }
 
-  render(dt, color, levels) {
+  render(dt, color, levels, tuning = null) {
     if (!this.ctx || !this.canvas) return;
     const ctx = this.ctx;
     const w = this.canvas.width;
@@ -61,6 +61,8 @@ export class GarageShowroom {
     const tir = levels.tires || 0;
     const trb = levels.turbo || 0;
     const arm = levels.armor || 0;
+    const stripeStyle = tuning?.stripe || 'twin';
+    const customRim = tuning?.rim || null;
 
     ctx.clearRect(0, 0, w, h);
 
@@ -245,11 +247,33 @@ export class GarageShowroom {
     ctx.lineTo(128, -14);
     ctx.stroke();
 
-    // Bonnet racing stripe accent along front hood
-    ctx.fillStyle = stripeCol;
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(72, -23, 52, 5);
-    ctx.globalAlpha = 1;
+    // Custom Racing Stripes & Hot-Rod Flames on body/hood!
+    if (stripeStyle === 'twin') {
+      ctx.fillStyle = stripeCol;
+      ctx.globalAlpha = 0.9;
+      ctx.fillRect(70, -23, 54, 6);
+      ctx.globalAlpha = 1;
+    } else if (stripeStyle === 'center') {
+      ctx.fillStyle = stripeCol;
+      ctx.fillRect(-128, -4, 256, 8);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-128, -5, 256, 1.5);
+      ctx.fillRect(-128, 4, 256, 1.5);
+    } else if (stripeStyle === 'flames') {
+      const flGrad = ctx.createLinearGradient(132, 0, -24, 0);
+      flGrad.addColorStop(0, '#fef08a');
+      flGrad.addColorStop(0.45, '#f97316');
+      flGrad.addColorStop(1, '#dc2626');
+      ctx.fillStyle = flGrad;
+      ctx.beginPath();
+      ctx.moveTo(132, -8);
+      ctx.quadraticCurveTo(84, -18, 46, -12);
+      ctx.quadraticCurveTo(64, -4, 18, -2);
+      ctx.quadraticCurveTo(44, 6, -14, 10);
+      ctx.quadraticCurveTo(54, 14, 132, 12);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // Upright Mini Greenhouse + Contrast Floating White/Black Flat Roof!
     ctx.fillStyle = '#0f172a';
@@ -294,13 +318,20 @@ export class GarageShowroom {
       ctx.fillRect(-81, -49, 6, 4);
     }
 
-    // Flat Floating Mini Roof!
+    // Flat Floating Mini Roof (solid OR classic Checkered Flag Roof!)
     ctx.fillStyle = roofCol;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(-114, -64, 156, 9, 4) : ctx.rect(-114, -64, 156, 9);
     ctx.fill();
+    if (stripeStyle === 'checkered') {
+      for (let x = -110; x < 36; x += 14) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x, -64, 7, 4.5);
+        ctx.fillRect(x + 7, -59.5, 7, 4.5);
+      }
+    }
     ctx.stroke();
 
     // Round Chrome Headlight + Oval Tail Light
@@ -483,18 +514,32 @@ export class GarageShowroom {
         ctx.fill();
       }
 
-      // Rim color evolves: steel grey (Lv0) -> silver alloy (Lv1-2) -> Rally Gold (Lv3-5)!
-      const rimCol = tir >= 3 ? '#facc15' : tir >= 1 ? '#e2e8f0' : '#64748b';
-      ctx.fillStyle = '#1e293b';
+      // Rim color & spokes: uses player's tuned custom rim if selected, or evolves with Tires Lv!
+      const rimCol =
+        customRim && customRim.id !== 'stock'
+          ? customRim.color
+          : tir >= 3
+          ? '#facc15'
+          : tir >= 1
+          ? '#e2e8f0'
+          : '#64748b';
+      ctx.fillStyle = customRim?.id === 'black' ? '#090d14' : '#1e293b';
       ctx.beginPath();
       ctx.arc(wx, 26, rimR, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rimCol;
-      ctx.lineWidth = tir >= 4 ? 3.5 : 2.5;
+      ctx.lineWidth = tir >= 4 || customRim?.id === 'chrome' ? 3.8 : 2.6;
       ctx.stroke();
 
       // Rotating spokes
-      const spokes = tir === 0 ? 4 : tir <= 2 ? 5 : 6;
+      const spokes =
+        customRim && customRim.id !== 'stock'
+          ? customRim.spokes
+          : tir === 0
+          ? 4
+          : tir <= 2
+          ? 5
+          : 6;
       const rot = this.animTime * (1.2 + eng * 0.45);
       ctx.strokeStyle = rimCol;
       ctx.lineWidth = tir >= 3 ? 2.8 : 2.2;
