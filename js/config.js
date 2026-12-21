@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.9.0',
+  VERSION: 'v1.9.5',
   LAST_CHANGE:
-    '💰 Joensuu-kolikot & timantit kaduille, sladi-rahat, pysyvä kassa ja 🔧 Autotalli (4 viritystä: Moottori, Sladirenkaat, Nitro/Turbo, Aseet & Panssari)!',
+    '🔧 Visuaalinen Autotalli (näet vaihtuvat osat Mini Cooperissa heti + kaduilla 3D:nä: ahdin, GT-siipi, rallivanteet, karjarauta & ohjusputket!) + tiukempi, koukuttavampi rahatalous!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,

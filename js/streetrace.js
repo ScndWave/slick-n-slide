@@ -116,7 +116,7 @@ export class StreetRaceManager {
     this.elapsed += dt;
     const rival = this.challenger;
     if (!rival || !allCars.includes(rival) || rival.hazardState) {
-      this._endRace(true, playerCar, sound, onEvent, onCoinReward, 'Vastustaja keskeytti — VOITTO! +300 €');
+      this._endRace(true, playerCar, sound, onEvent, onCoinReward, 'Vastustaja keskeytti — VOITTO! +120 €');
       return;
     }
 
@@ -284,7 +284,7 @@ export class StreetRaceManager {
     if (playerWon) {
       this.wins++;
       const bonus = 1500;
-      const coinBonus = 300;
+      const coinBonus = 120;
       playerCar.totalDriftScore += bonus;
       sound.playLapFanfare(true);
       onCoinReward?.(coinBonus, playerCar.x, playerCar.y, `KATUKISA +${coinBonus} €`);

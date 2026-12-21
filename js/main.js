@@ -13,6 +13,7 @@ import { StuntManager, STUNT_COURSES } from './stunt.js';
 import { StreetRaceManager } from './streetrace.js';
 import { NetworkManager } from './net.js';
 import { GarageProgression, UPGRADE_DEFS, MAX_UPGRADE_LEVEL, formatCoins } from './garage.js';
+import { GarageShowroom } from './garageView.js';
 import { CoinManager } from './coins.js';
 import { Renderer } from './renderer.js';
 
@@ -38,6 +39,7 @@ class GameApp {
     this.streetRace = new StreetRaceManager();
     this.net = new NetworkManager();
     this.garage = new GarageProgression();
+    this.showroom = new GarageShowroom(document.getElementById('garagePreviewCanvas'));
     this.coins = new CoinManager();
     this.world = new DynamicCityWorld();
     this.renderer = new Renderer(this.canvas, this.minimapCanvas);
@@ -210,6 +212,13 @@ class GameApp {
     document.getElementById('btnPauseGarage')?.addEventListener('click', () => this._openGarage());
     document.getElementById('btnFinishGarage')?.addEventListener('click', () => this._openGarage());
     document.getElementById('btnCloseGarage')?.addEventListener('click', () => this._closeGarage());
+    document.getElementById('btnResetGarage')?.addEventListener('click', () => {
+      if (confirm('Nollataanko kassa ja kaikki Autotallin viritykset alkuun (0 €)?')) {
+        this.garage.resetSave();
+        this._renderGarage();
+        this.showToast('🔄 Tallennus nollattu — aloita alusta 0 €:lla!');
+      }
+    });
 
     // 1P / 2P Wireless iPhone / 2P Same-Device selector
     const setPlayerMode = (mode) => {
@@ -761,14 +770,17 @@ class GameApp {
 
       const btnClass = isMax ? 'is-max' : canBuy ? 'can-buy' : '';
       const btnText = isMax ? 'MAX TASO ✓' : `VIRITÄ • ${formatCoins(nextCost)}`;
+      const partLabel = isMax
+        ? `✓ ${def.partNames[MAX_UPGRADE_LEVEL]}`
+        : `🔩 Seuraava osa: ${def.partNames[lv + 1]}`;
 
       card.innerHTML = `
         <div class="upgrade-top">
           <span class="upgrade-name">${def.icon} ${def.name}</span>
           <span class="upgrade-lv">Taso ${lv}/${MAX_UPGRADE_LEVEL}</span>
         </div>
-        <div class="upgrade-desc">${def.desc}</div>
-        <div class="upgrade-stat">${lv > 0 ? def.statText(lv) : 'Vakio (ei virityksiä vielä)'}</div>
+        <div class="upgrade-part-badge">${partLabel}</div>
+        <div class="upgrade-stat">${lv > 0 ? def.statText(lv) : def.desc}</div>
         <div class="upgrade-bars">${barsHtml}</div>
         <button class="upgrade-buy-btn ${btnClass}" type="button" ${isMax || !canBuy ? 'disabled' : ''}>${btnText}</button>
       `;
@@ -777,9 +789,11 @@ class GameApp {
       if (canBuy && buyBtn) {
         buyBtn.addEventListener('click', () => {
           if (this.garage.buyUpgrade(def.id)) {
+            const newLv = this.garage.getLevel(def.id);
             this.sound.playUpgrade();
+            this.showroom.triggerInstallEffect(def.id, `${def.icon} ${def.partNames[newLv]} asennettu!`);
             this._renderGarage();
-            this.showToast(`🔧 ${def.name} päivitetty tasolle ${this.garage.getLevel(def.id)}!`);
+            this.showToast(`🔧 ${def.partNames[newLv]} asennettu!`);
           }
         });
       }
@@ -798,7 +812,7 @@ class GameApp {
 
   _handleDriftBank(score, x, y) {
     const stats = this.garage.getCarStats();
-    const earned = Math.max(10, Math.round(score * 0.14 * stats.driftCoinMult));
+    const earned = Math.max(4, Math.round(score * 0.035 * stats.driftCoinMult));
     this.garage.addCoins(earned);
     this._syncCoinUI();
     this.sound.playCashRegister();
@@ -1317,7 +1331,7 @@ class GameApp {
     this.ui.finishBadge.textContent = this.activeTrack.def.name.toUpperCase();
 
     const playerPos = standings.indexOf(this.playerCar) + 1;
-    const podiumReward = playerPos === 1 ? 400 : playerPos === 2 ? 220 : playerPos === 3 ? 120 : 60;
+    const podiumReward = playerPos === 1 ? 180 : playerPos === 2 ? 95 : playerPos === 3 ? 50 : 20;
     this.garage.addCoins(podiumReward);
     this._syncCoinUI();
 
@@ -1354,10 +1368,10 @@ class GameApp {
     this._syncTouchVisibility();
 
     const medalReward = summary.medal.includes('KULTA')
-      ? 350
+      ? 160
       : summary.medal.includes('HOPEA')
-      ? 200
-      : 100;
+      ? 85
+      : 40;
     this.garage.addCoins(medalReward);
     this._syncCoinUI();
 
@@ -1749,6 +1763,9 @@ class GameApp {
     }
 
     try {
+      if (this.ui.garageOverlay && !this.ui.garageOverlay.classList.contains('hidden')) {
+        this.showroom.render(dt, CONFIG.CAR_COLORS[this.selectedColorIdx], this.garage.upgrades);
+      }
       if (this.world.loadedSectors.size > 0) {
         const renderPlayers = this.state === 'menu' ? [] : this.players;
         const srObj = this.mode === 'free' && this.streetRace.active ? this.streetRace : null;

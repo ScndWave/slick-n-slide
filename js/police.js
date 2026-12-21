@@ -257,7 +257,7 @@ export class PoliceSystem {
         if (this.escapeTimer <= 0) {
           const starsEscaped = this.wantedLevel;
           const bonus = starsEscaped * 400;
-          const coinBonus = starsEscaped * 150;
+          const coinBonus = starsEscaped * 45;
           playerCar.totalDriftScore += bonus;
           this.wantedLevel = 0;
           this.heatScore = 0;

@@ -1,7 +1,6 @@
 /**
  * Persistent Coin Economy & Hill Climb Racing-style Garage Upgrades!
- * Saves automatically to localStorage so every coin, drift payout, race podium,
- * police escape, and upgrade persists across sessions on iPhone & desktop.
+ * Balanced progression curve + physical visual car parts unlocked at every upgrade tier!
  */
 
 const SAVE_KEY = 'slick_joensuu_garage_v1';
@@ -12,31 +11,63 @@ export const UPGRADE_DEFS = [
     icon: '⚡',
     name: 'Moottori',
     desc: 'Enemmän kiihtyvyyttä ja huippunopeutta',
-    costs: [250, 550, 1000, 1750, 2800],
+    costs: [350, 900, 2000, 4200, 8500],
+    partNames: [
+      'Vakio 1.3L',
+      'Cooper S -ilmanotto',
+      'Krominen sportti-imu',
+      'Remmiahdin (Supercharger)',
+      'Tuplaturbo + Intercooler',
+      'JCW V8 Blower (MAX)',
+    ],
     statText: (lv) => `+${Math.round(lv * 4.5)}% huiput • +${Math.round(lv * 7.5)}% kiihtyvyys`,
   },
   {
     id: 'tires',
     icon: '🛞',
     name: 'Sladirenkaat',
-    desc: 'Hallitumpi sivuluisu & isompi sladi-raha!',
-    costs: [250, 550, 1000, 1750, 2800],
+    desc: 'Hallitumpi sivuluisu & parempi sladi-tuotto',
+    costs: [350, 900, 2000, 4200, 8500],
+    partNames: [
+      'Vakio peltivanteet',
+      '5-puolaiset aluvanteet',
+      'Matalaprofiili Sport-kumit',
+      'Kultaiset rallivanteet + Brembo',
+      'Leveät lokasuojalevikkeet',
+      'Drift Slick PRO -renkaat (MAX)',
+    ],
     statText: (lv) => `${(1 + lv * 0.2).toFixed(1)}× sladi-tuotto • +${lv * 5}% ohjaus`,
   },
   {
     id: 'turbo',
     icon: '🔥',
     name: 'Nitro / Turbo',
-    desc: 'Nopeampi lataus & ärhäkämpi sladi-boost',
-    costs: [300, 650, 1150, 1950, 3100],
+    desc: 'Nopeampi lataus, GT-siipi & rajumpi boost',
+    costs: [450, 1100, 2400, 5000, 9500],
+    partNames: [
+      'Vakio pakoputki',
+      'Tuplaputki + kattolippa',
+      'Sport-diffuusori & liekkiputki',
+      'Hiilikuituinen GT-takasiipi',
+      'Iso Time-Attack -siipi',
+      'NOS-pullot + Sininen Jälkipoltin (MAX)',
+    ],
     statText: (lv) => `+${lv * 14}% kesto • +${lv * 4}% turbohuiput`,
   },
   {
     id: 'armor',
     icon: '🛡️',
     name: 'Aseet & Panssari',
-    desc: 'Lisää öljyä/ohjuksia & pehmeämmät kolhut',
-    costs: [300, 650, 1150, 1950, 3100],
+    desc: 'Rallipuskuri, lisävalot, aseet & kolhusuoja',
+    costs: [450, 1100, 2400, 5000, 9500],
+    partNames: [
+      'Vakio puskuri',
+      'Keltaiset rallilisävalot',
+      'Teräksinen karjarauta (Bullbar)',
+      'Vahvistetut kylkipanssarit',
+      '4× Rallivalot + Kattoteline',
+      'Rally-Raid Panssari + Ohjusputket (MAX)',
+    ],
     statText: (lv) => `+${Math.ceil(lv / 2)} aseet • -${lv * 10}% kolhuhidastus`,
   },
 ];
@@ -78,7 +109,7 @@ export class GarageProgression {
         }
       }
     } catch {
-      // Ignore storage errors in private browsing
+      // Ignore storage errors
     }
   }
 
@@ -94,8 +125,16 @@ export class GarageProgression {
         })
       );
     } catch {
-      // Ignore quota/private errors
+      // Ignore storage errors
     }
+  }
+
+  resetSave() {
+    this.coins = 0;
+    this.totalEarned = 0;
+    this.sessionCoins = 0;
+    this.upgrades = { engine: 0, tires: 0, turbo: 0, armor: 0 };
+    this._save();
   }
 
   resetSession() {
@@ -143,7 +182,7 @@ export class GarageProgression {
   }
 
   /**
-   * Returns tangible physics & gameplay stat multipliers applied to the player's Mini Cooper!
+   * Returns tangible physics, gameplay & visual level info applied to the player's Mini Cooper!
    */
   getCarStats() {
     const eng = this.getLevel('engine');
@@ -152,6 +191,7 @@ export class GarageProgression {
     const arm = this.getLevel('armor');
 
     return {
+      levels: { engine: eng, tires: tir, turbo: trb, armor: arm },
       speedMult: 1 + eng * 0.045,
       accelMult: 1 + eng * 0.075,
       driftSteerMult: 1 + tir * 0.05,

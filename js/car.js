@@ -442,7 +442,7 @@ export class Car {
             this.bestDriftCombo = banked;
           }
           this.driftComboScore = 0;
-          if (banked >= 40) {
+          if (banked >= 120) {
             this.onDriftBank?.(banked, this.x, this.y);
           }
         }

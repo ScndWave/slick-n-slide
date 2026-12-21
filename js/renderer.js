@@ -707,6 +707,105 @@ export class Renderer {
       );
     }
 
+    // 5b. VISIBLE GARAGE UPGRADE PARTS ON THE 3D MINI COOPER IN-GAME!!
+    const ulv = car.upgrades?.levels;
+    if (ulv && !isPolice) {
+      // ENGINE: Cooper S Hood Scoop (Lv1-2) -> Exposed Chrome Supercharger Blower (Lv3-5)!
+      if (ulv.engine >= 3) {
+        drawPrism(
+          [
+            [L * 0.44, -W * 0.14],
+            [L * 0.44, W * 0.14],
+            [L * 0.22, W * 0.14],
+            [L * 0.22, -W * 0.14],
+          ],
+          1.28,
+          ulv.engine >= 5 ? 1.82 : 1.62,
+          ['#ef4444', '#cbd5e1', '#94a3b8', '#e2e8f0'],
+          ulv.engine >= 5 ? '#dc2626' : '#f1f5f9',
+          '#0f172a'
+        );
+      } else if (ulv.engine >= 1) {
+        drawPrism(
+          [
+            [L * 0.42, -W * 0.14],
+            [L * 0.42, W * 0.14],
+            [L * 0.26, W * 0.14],
+            [L * 0.26, -W * 0.14],
+          ],
+          1.28,
+          1.45,
+          ['#0f172a', '#cbd5e1', '#334155', '#cbd5e1'],
+          '#e2e8f0',
+          '#0f172a'
+        );
+      }
+
+      // TURBO: Carbon GT Rear Wing rising behind the Mini roof (Lv1-2 lip, Lv3-5 tall GT wing!)
+      if (ulv.turbo >= 1) {
+        const wingZ = ulv.turbo >= 3 ? 2.68 : 2.38;
+        const wingW = ulv.turbo >= 4 ? W * 0.54 : W * 0.46;
+        drawPrism(
+          [
+            [-L * 0.36, -wingW],
+            [-L * 0.36, wingW],
+            [-L * 0.54, wingW],
+            [-L * 0.54, -wingW],
+          ],
+          wingZ - 0.12,
+          wingZ,
+          ['#0f172a', ulv.turbo >= 5 ? '#38bdf8' : '#dc2626', '#0f172a', ulv.turbo >= 5 ? '#38bdf8' : '#dc2626'],
+          '#1e293b',
+          ulv.turbo >= 5 ? '#38bdf8' : '#ef4444'
+        );
+      }
+
+      // ARMOR: Yellow Monte Carlo Rally Lights (Lv1+) + Steel Bullbar (Lv2+) + Roof Missile Pod (Lv4+)!
+      if (ulv.armor >= 1) {
+        const rlR = Math.max(2.0, proj.zoom * 0.32);
+        for (const sy of [-W * 0.14, W * 0.14]) {
+          const lp = pt(L * 0.54, sy, 0.85);
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.arc(lp.x, lp.y, rlR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      if (ulv.armor >= 2) {
+        drawPrism(
+          [
+            [L * 0.56, -W * 0.44],
+            [L * 0.56, W * 0.44],
+            [L * 0.51, W * 0.44],
+            [L * 0.51, -W * 0.44],
+          ],
+          0.36,
+          0.95,
+          ['#cbd5e1', '#94a3b8', '#64748b', '#e2e8f0'],
+          '#f1f5f9',
+          '#0f172a'
+        );
+      }
+      if (ulv.armor >= 4) {
+        drawPrism(
+          [
+            [0.02, -W * 0.24],
+            [0.02, W * 0.24],
+            [-L * 0.26, W * 0.24],
+            [-L * 0.26, -W * 0.24],
+          ],
+          2.24,
+          ulv.armor >= 5 ? 2.66 : 2.48,
+          ['#ef4444', '#334155', '#1e293b', '#334155'],
+          ulv.armor >= 5 ? '#f97316' : '#475569',
+          '#0f172a'
+        );
+      }
+    }
+
     // 6. 3D Police Lightbar
     if (isPolice) {
       const flashBlue = Math.sin(car.sirenClock) > 0;
