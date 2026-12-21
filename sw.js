@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slick-joensuu-v24';
+const CACHE_NAME = 'slick-joensuu-v25';
 const ASSETS = [
   './',
   './index.html',

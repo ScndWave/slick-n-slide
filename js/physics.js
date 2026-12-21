@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { resolveLandmarkCollision } from './landmarks3d.js';
 
 function segmentPush(px, py, ax, ay, bx, by, radius) {
   const dx = bx - ax;
@@ -44,21 +45,23 @@ export function resolveWorldCollisions(
     const car = cars[i];
     if (car.hazardState || car.jumpZ > 1.8) continue;
 
-    // 1. Shrunk building collisions
+    // 1. Shrunk OSM building collisions + Solid 3D Joensuu Landmark collisions!
     const bHit = world.resolveBuildingCollision(car.x, car.y, r);
-    if (bHit.hit) {
-      car.x = bHit.x;
-      car.y = bHit.y;
-      const vn = car.vx * bHit.nx + car.vy * bHit.ny;
+    const lHit = !bHit.hit ? resolveLandmarkCollision(car.x, car.y, r) : { hit: false };
+    const wallHit = bHit.hit ? bHit : lHit;
+    if (wallHit.hit) {
+      car.x = wallHit.x;
+      car.y = wallHit.y;
+      const vn = car.vx * wallHit.nx + car.vy * wallHit.ny;
       if (vn < 0) {
         const impact = Math.abs(vn);
         const keep = car.impactKeepMult || 0.85;
-        car.vx -= 1.35 * vn * bHit.nx;
-        car.vy -= 1.35 * vn * bHit.ny;
+        car.vx -= 1.35 * vn * wallHit.nx;
+        car.vy -= 1.35 * vn * wallHit.ny;
         car.vx *= keep;
         car.vy *= keep;
         if (impact > 6) {
-          particles.spawnSparks(car.x - bHit.nx * r, car.y - bHit.ny * r, 7);
+          particles.spawnSparks(car.x - wallHit.nx * r, car.y - wallHit.ny * r, 7);
           if (car.role === 'player') {
             if (damageEnabled && impact > 9.5) {
               car.takeDamage((impact - 7.5) * 1.4);

@@ -34,6 +34,159 @@ export function isInsideCustomLandmark(x, y) {
   return false;
 }
 
+/**
+ * Exact solid 2D collision footprints (OBBs & Circles) for every solid 3D Joensuu landmark!
+ * Open areas (Tori square, Bolt Stadion field, Tiedepuisto elevated skybridge, ABC fuel canopy,
+ * and the wide EFJO open airport gate) remain cleanly drivable.
+ */
+let _landmarkColliders = null;
+
+function _getLandmarkColliders() {
+  if (_landmarkColliders) return _landmarkColliders;
+  const cols = [];
+  const addBox = (cx, cy, hw, hh, ang = 0) => {
+    cols.push({ kind: 'box', cx, cy, hw, hh, c: Math.cos(ang), s: Math.sin(ang), bound: Math.hypot(hw, hh) + 6 });
+  };
+  const addCircle = (cx, cy, r) => {
+    cols.push({ kind: 'circle', cx, cy, r, bound: r + 6 });
+  };
+
+  // 1. Kaupungintalo
+  addBox(123, 100, 13, 9, -0.4);
+  // 2. Tori: Kauppahalli, Torilava stage & 4 market stalls (open cobblestone plaza stays drivable!)
+  addBox(-53.6, 7.5, 14.5, 9.5, -0.4);
+  addBox(-66, -34, 8.5, 5.5, -0.4);
+  for (const [sx, sy] of [[-34, -38], [-25, -34], [-42, -22], [-32, -18]]) {
+    addBox(sx, sy, 2.8, 2.2, -0.4);
+  }
+  // 3. Ev.-lut. kirkko
+  addBox(-533, 691, 12, 7.5, -0.4);
+  // 4. Ortodoksinen kirkko
+  addBox(251, -769, 9.5, 7.5, -0.4);
+  // 5. Taidemuseo Onni
+  addBox(-263.6, -37.9, 14, 11.5, -0.4);
+  // 6. Ilosaari Kerubi & stage pavilion
+  addBox(342, 222, 15, 10, -0.2);
+  addBox(316, 238, 7.5, 5.5, 0.2);
+  // 7. Rautatieasema (VR) & parked 3-car VR InterCity train
+  addBox(646.4, 135.9, 9.5, 16, -0.36);
+  const trC = Math.cos(-0.36), trS = Math.sin(-0.36);
+  for (let carIdx = -1; carIdx <= 1; carIdx++) {
+    addBox(678 - carIdx * 24 * trS, 136 + carIdx * 24 * trC, 2.2, 10.5, -0.36);
+  }
+  // 9. Mehtimäen Jäähalli (PKS Areena) + Harjoitusjäähalli
+  addBox(-1158, 83, 42, 31, -0.25);
+  addBox(-1271, 54, 24, 21, -0.25);
+  // 10. Joensuu Areena (circular wooden dome)
+  addCircle(-1089, -53, 41);
+  // 11. Bolt Stadion grandstand (sand field remains open!)
+  addBox(-1163, -182, 13, 27, 0.28);
+  // 12. Tiedepuisto West & East wings (elevated glass skybridge stays drivable underneath!)
+  addBox(-1069, 317, 17, 26, -0.18);
+  addBox(-1031, 329, 16, 22, -0.18);
+  // 13. UEF Carelia
+  addBox(-998, -328, 38, 26, -0.25);
+  // 14. Botania glass dome
+  addCircle(-2023, -187, 18);
+  // 15. Pilkon K-Citymarket store building (parking lot remains 100% open!)
+  const lot = CONFIG.PILKKO_LOT;
+  const lc = Math.cos(lot.angle), ls = Math.sin(lot.angle);
+  addBox(lot.x + (-lot.w * 0.5 - 18) * lc, lot.y + (-lot.w * 0.5 - 18) * ls, 16, 68, lot.angle);
+  // 16. ABC Marjala main building & roadside totem pylon (fuel canopy stays drivable underneath!)
+  addBox(-4770, -3872, 16, 10, 0.3);
+  addBox(-4792, -3850, 2.0, 2.0, 0.3);
+  // 17. Joensuu Airport (EFJO): Terminal, Control Tower, Gate side pillars & 4 Parked 3D Airplanes!
+  const ap = CONFIG.AIRPORT;
+  addBox(ap.gateX - 13, ap.gateY - 5, 1.4, 1.4, ap.angle);
+  addBox(ap.gateX + 13, ap.gateY + 5, 1.4, 1.4, ap.angle);
+  const term = airportToWorld(48, 36);
+  addBox(term.x, term.y, 22, 11, ap.angle);
+  const tw = airportToWorld(64, -22);
+  addBox(tw.x, tw.y, 4.2, 4.2, ap.angle);
+  for (const pl of AIRPORT_PLANES) {
+    const pos = airportToWorld(pl.ox, pl.oy);
+    const isAirliner = pl.kind === 'airliner';
+    addBox(pos.x, pos.y, isAirliner ? 11.5 : 4.6, isAirliner ? 1.8 : 1.0, ap.angle + pl.angle);
+  }
+
+  _landmarkColliders = cols;
+  return cols;
+}
+
+/**
+ * Resolves solid collisions between a vehicle circle (x, y, radius) and all custom 3D Joensuu Landmarks!
+ */
+export function resolveLandmarkCollision(x, y, radius) {
+  const cols = _getLandmarkColliders();
+  let cx = x;
+  let cy = y;
+  let hit = false;
+  let bestNx = 0;
+  let bestNy = 0;
+
+  for (let i = 0; i < cols.length; i++) {
+    const col = cols[i];
+    const dx = cx - col.cx;
+    const dy = cy - col.cy;
+    if (Math.abs(dx) > col.bound + radius || Math.abs(dy) > col.bound + radius) continue;
+
+    if (col.kind === 'circle') {
+      const minD = col.r + radius;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < minD * minD) {
+        const d = Math.sqrt(dSq) || 0.001;
+        const nx = dx / d;
+        const ny = dy / d;
+        const push = minD - d;
+        cx += nx * push;
+        cy += ny * push;
+        hit = true;
+        bestNx = nx;
+        bestNy = ny;
+      }
+    } else {
+      // Oriented Bounding Box (OBB) closest-point push-out
+      const lx = dx * col.c + dy * col.s;
+      const ly = -dx * col.s + dy * col.c;
+      const clampX = Math.max(-col.hw, Math.min(col.hw, lx));
+      const clampY = Math.max(-col.hh, Math.min(col.hh, ly));
+      const ex = lx - clampX;
+      const ey = ly - clampY;
+      const dSq = ex * ex + ey * ey;
+
+      if (dSq < radius * radius) {
+        let lnx = 0, lny = 0, push = 0;
+        if (dSq > 1e-6) {
+          const d = Math.sqrt(dSq);
+          lnx = ex / d;
+          lny = ey / d;
+          push = radius - d;
+        } else {
+          // Center is inside box -> push out via nearest edge
+          const penX = col.hw - Math.abs(lx);
+          const penY = col.hh - Math.abs(ly);
+          if (penX < penY) {
+            lnx = lx >= 0 ? 1 : -1;
+            push = penX + radius;
+          } else {
+            lny = ly >= 0 ? 1 : -1;
+            push = penY + radius;
+          }
+        }
+        const nx = lnx * col.c - lny * col.s;
+        const ny = lnx * col.s + lny * col.c;
+        cx += nx * push;
+        cy += ny * push;
+        hit = true;
+        bestNx = nx;
+        bestNy = ny;
+      }
+    }
+  }
+
+  return hit ? { hit: true, x: cx, y: cy, nx: bestNx, ny: bestNy } : { hit: false };
+}
+
 const AIRPORT_PLANES = [
   // Two Finnair-style white/navy regional airliners parked right on the real EFJO apron!
   { kind: 'airliner', ox: -18, oy: -12, angle: -0.35, label: 'OH-ATE' },

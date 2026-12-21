@@ -37,10 +37,6 @@
             <span>💰</span>
             <span id="hudCoins" class="mono">0 €</span>
           </div>
-          <div id="hudHpWrap" class="hud-hp-wrap hidden" title="Auton kunto — korjaa ABC:llä tai Pay 'n' Sprayssä!">
-            <span class="hp-icon">🔧</span>
-            <div class="hp-track"><div id="hudHpFill" class="hp-fill"></div></div>
-          </div>
         </div>
         <div id="hudDriftBadge" class="drift-badge hidden">
           <span id="hudDriftText">SLADI!</span>
@@ -150,6 +146,18 @@
       <!-- Center Big Countdown -->
       <div id="countdownOverlay" class="countdown hidden">3</div>
 
+      <!-- Critical Low-HP Pulsing Red Screen Edge Warning -->
+      <div id="hudDamageVignette" class="hud-damage-vignette hidden"></div>
+
+      <!-- Bottom Prominent Vehicle Health Bar (Freemode) -->
+      <div id="hudHpWrap" class="hud-hp-bottom hidden" title="Auton kunto — korjaa ABC:llä tai Pay 'n' Sprayssä!">
+        <div class="hp-bottom-head">
+          <span id="hudHpLabel">🔧 KUNTO</span>
+          <span id="hudHpPct" class="mono">100%</span>
+        </div>
+        <div class="hp-bottom-track"><div id="hudHpFill" class="hp-fill"></div></div>
+      </div>
+
       <!-- Bottom Center: Weapons Bar (1P) -->
       <div id="hudWeapons1P" class="hud-weapons">
         <button id="hudOilBtn" class="weapon-slot" data-weapon="oil">
@@ -232,7 +240,7 @@
       <div class="menu-card">
         <div class="menu-top-stripe"></div>
         <div class="brand-header">
-          <div class="badge-retro">JOENSUU 3D • <span id="menuVersionBadge">v2.2.2</span></div>
+          <div class="badge-retro">JOENSUU 3D • <span id="menuVersionBadge">v2.2.3</span></div>
           <h1>SLICK <span>'N'</span> SLIDE</h1>
           <p class="subtitle">Kaahaa &amp; sladittele Joensuun kaduilla — Torilta lentoasemalle!</p>
         </div>

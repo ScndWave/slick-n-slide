@@ -156,6 +156,9 @@ class GameApp {
       streetRaceLead: document.getElementById('streetRaceLead'),
       hudHpWrap: document.getElementById('hudHpWrap'),
       hudHpFill: document.getElementById('hudHpFill'),
+      hudHpLabel: document.getElementById('hudHpLabel'),
+      hudHpPct: document.getElementById('hudHpPct'),
+      hudDamageVignette: document.getElementById('hudDamageVignette'),
       taxiGigBar: document.getElementById('taxiGigBar'),
       taxiGigDest: document.getElementById('taxiGigDest'),
       taxiGigTime: document.getElementById('taxiGigTime'),
@@ -1142,6 +1145,7 @@ class GameApp {
     this.ui.streetRaceBar?.classList.add('hidden');
     this.ui.streetRaceInvite?.classList.add('hidden');
     this.ui.hudHpWrap?.classList.add('hidden');
+    this.ui.hudDamageVignette?.classList.add('hidden');
     this.ui.taxiGigBar?.classList.add('hidden');
     this.ui.netStatusBadge?.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
@@ -1245,6 +1249,7 @@ class GameApp {
     this.ui.streetRaceInvite?.classList.add('hidden');
     this.ui.taxiGigBar?.classList.add('hidden');
     this.ui.hudHpWrap?.classList.toggle('hidden', this.mode !== 'free' || is2P);
+    this.ui.hudDamageVignette?.classList.add('hidden');
     this.ui.netStatusBadge?.classList.toggle('hidden', !isNetMP);
 
     const p1Color = CONFIG.CAR_COLORS[this.selectedColorIdx];
@@ -1845,10 +1850,23 @@ class GameApp {
 
       if (this.ui.hudHpWrap && this.ui.hudHpFill) {
         this.ui.hudHpWrap.classList.remove('hidden');
-        const hpPct = Math.max(0, Math.min(100, (p.hp / (p.maxHp || 100)) * 100));
+        const hpPct = Math.max(0, Math.min(100, Math.round((p.hp / (p.maxHp || 100)) * 100)));
+        const isWarn = hpPct < 55 && hpPct >= 28;
+        const isCrit = hpPct < 28;
         this.ui.hudHpFill.style.width = `${hpPct}%`;
-        this.ui.hudHpFill.classList.toggle('warn', hpPct < 50 && hpPct >= 24);
-        this.ui.hudHpFill.classList.toggle('crit', hpPct < 24);
+        this.ui.hudHpFill.classList.toggle('warn', isWarn);
+        this.ui.hudHpFill.classList.toggle('crit', isCrit);
+        this.ui.hudHpWrap.classList.toggle('warn', isWarn);
+        this.ui.hudHpWrap.classList.toggle('crit', isCrit);
+        if (this.ui.hudHpPct) this.ui.hudHpPct.textContent = `${hpPct}%`;
+        if (this.ui.hudHpLabel) {
+          this.ui.hudHpLabel.textContent = isCrit
+            ? '🔥 AUTO HAJOAA! HAE KORJAUS'
+            : isWarn
+            ? '⚠️ VAHINGOITTUNUT'
+            : '🔧 AUTON KUNTO';
+        }
+        this.ui.hudDamageVignette?.classList.toggle('hidden', !isCrit);
       }
 
       if (this.ui.taxiGigBar) {
@@ -1880,6 +1898,7 @@ class GameApp {
     }
     if (this.mode !== 'free') {
       this.ui.streetRaceInvite?.classList.add('hidden');
+      this.ui.hudDamageVignette?.classList.add('hidden');
       this.ui.hud.classList.remove('has-event');
     }
   }

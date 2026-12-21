@@ -70,6 +70,8 @@ export class GTASystem {
     this.slowMoTimer = 0;
     this.activeJumpRamp = null;
     this.jumpStartPos = null;
+    this._ridingRampId = null;
+    this._rampBumpToastCd = 0;
     this.towTimer = 0;
   }
 
@@ -101,6 +103,8 @@ export class GTASystem {
     this.slowMoTimer = 0;
     this.activeJumpRamp = null;
     this.jumpStartPos = null;
+    this._ridingRampId = null;
+    this._rampBumpToastCd = 0;
     this.towTimer = 0;
   }
 
@@ -138,6 +142,7 @@ export class GTASystem {
 
     if (this.stationCooldown > 0) this.stationCooldown -= dt;
     if (this.rampCooldown > 0) this.rampCooldown -= dt;
+    if (this._rampBumpToastCd > 0) this._rampBumpToastCd -= dt;
     if (this.slowMoTimer > 0) this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
 
     // -------------------------------------------------------------------------
@@ -286,24 +291,104 @@ export class GTASystem {
       }
     }
 
-    if (this.rampCooldown <= 0 && !playerCar.hazardState && playerCar.jumpZ <= 0.05 && playerCar.speed > 17) {
+    // Directional Stunt Ramp physics:
+    // - Approach UP the slope (front entry, along ramp.angle) -> smooth climb & 3D launch!
+    // - Approach from BACK (high vertical wall) or SOLID SIDES -> solid metal crash + bounce + damage!
+    if (!playerCar.hazardState) {
+      const RAMP_LEN = 13.0;
+      const halfL = RAMP_LEN * 0.5;
+      const hw = 3.9;
+      const carR = CONFIG.CAR_RADIUS;
+      let stillOnRamp = false;
+
       for (const ramp of STUNT_RAMPS) {
-        const d = Math.hypot(playerCar.x - ramp.x, playerCar.y - ramp.y);
-        if (d < 9.5) {
-          this.rampCooldown = 2.6;
-          const launchV = Math.min(19.5, Math.max(10.5, playerCar.speed * 0.42));
-          playerCar.jumpVz = launchV;
-          playerCar.jumpZ = 0.25;
-          playerCar.triggerTurbo(0.75);
-          this.activeJumpRamp = ramp;
-          this.jumpStartPos = { x: playerCar.x, y: playerCar.y };
-          if (playerCar.speed > 26) {
-            this.slowMoTimer = 0.85;
+        const dx = playerCar.x - ramp.x;
+        const dy = playerCar.y - ramp.y;
+        if (Math.abs(dx) > 16 || Math.abs(dy) > 16) continue;
+
+        const c = Math.cos(ramp.angle);
+        const s = Math.sin(ramp.angle);
+        const lx = dx * c + dy * s;
+        const ly = -dx * s + dy * c;
+
+        if (lx < -halfL - carR || lx > halfL + carR || Math.abs(ly) > hw + carR) continue;
+
+        const vLocalX = playerCar.vx * c + playerCar.vy * s;
+        const headingDot = Math.cos(playerCar.angle) * c + Math.sin(playerCar.angle) * s;
+        const isRidingThis = this._ridingRampId === ramp.id;
+        const enteredFront = lx < halfL * 0.35 && (vLocalX > 2.0 || headingDot > 0.45);
+        const alignedOnDeck = Math.abs(ly) <= hw - 0.15 && (isRidingThis || enteredFront) && vLocalX > 1.5;
+
+        if (alignedOnDeck && playerCar.jumpVz <= 0) {
+          stillOnRamp = true;
+          this._ridingRampId = ramp.id;
+          // Smoothly elevate car along the sloped ramp deck
+          const slopeFrac = Math.max(0, Math.min(1, (lx + halfL) / RAMP_LEN));
+          if (playerCar.jumpZ < slopeFrac * 2.9) {
+            playerCar.jumpZ = slopeFrac * 2.9;
           }
-          sound.playMissileLaunch();
-          break;
+
+          // Launch when reaching the upper lip with sufficient forward speed!
+          if (this.rampCooldown <= 0 && lx >= 0.8 && vLocalX >= 14.5) {
+            this.rampCooldown = 2.6;
+            this._ridingRampId = null;
+            const launchV = Math.min(20.5, Math.max(11.5, vLocalX * 0.44));
+            playerCar.jumpVz = launchV;
+            playerCar.jumpZ = Math.max(playerCar.jumpZ, 1.5);
+            playerCar.triggerTurbo(0.8);
+            this.activeJumpRamp = ramp;
+            this.jumpStartPos = { x: playerCar.x, y: playerCar.y };
+            if (vLocalX > 24) {
+              this.slowMoTimer = 0.85;
+            }
+            particles.spawnSparks(playerCar.x, playerCar.y, 8);
+            if (sound.playTurboBoost) sound.playTurboBoost();
+            else sound.playMissileLaunch();
+            break;
+          }
+        } else if (playerCar.jumpZ < 2.2) {
+          // SOLID CRASH into the ramp's high vertical back wall or steel side trusses!
+          // (Low front entry edge at lx < -halfL + 1.5 is open so slow entry doesn't bounce.)
+          if (lx > -halfL + 1.2) {
+            const penBack = halfL + carR - lx;
+            const penSide = hw + carR - Math.abs(ly);
+            let lnx = 0, lny = 0, push = 0;
+            const hitBack = lx > 0 && penBack <= penSide + 0.8;
+            if (hitBack) {
+              lnx = 1;
+              push = Math.max(0.1, penBack);
+            } else {
+              lny = ly >= 0 ? 1 : -1;
+              push = Math.max(0.1, penSide);
+            }
+            const nx = lnx * c - lny * s;
+            const ny = lnx * s + lny * c;
+            playerCar.x += nx * push;
+            playerCar.y += ny * push;
+
+            const vn = playerCar.vx * nx + playerCar.vy * ny;
+            if (vn < 0) {
+              const impact = Math.abs(vn);
+              playerCar.vx -= 1.45 * vn * nx;
+              playerCar.vy -= 1.45 * vn * ny;
+              playerCar.vx *= 0.66;
+              playerCar.vy *= 0.66;
+              if (impact > 5.5) {
+                particles.spawnSparks(playerCar.x - nx * carR, playerCar.y - ny * carR, 12);
+                sound.playCollision(Math.min(1, impact / 18));
+                if (impact > 8.0) {
+                  playerCar.takeDamage((impact - 6.0) * 1.45);
+                }
+                if (hitBack && this._rampBumpToastCd <= 0) {
+                  this._rampBumpToastCd = 2.6;
+                  onEvent?.('💥 Törmäsit hyppyrin takaseinään! Aja ramppiin nuolten suunnasta!', 0.42);
+                }
+              }
+            }
+          }
         }
       }
+      if (!stillOnRamp) this._ridingRampId = null;
     }
 
     // -------------------------------------------------------------------------
@@ -478,7 +563,37 @@ export class GTASystem {
       ctx.restore();
     }
 
-    // 3. Police Roadblock Spike Strips
+    // 3. Stunt Ramp Approach Lead-in Runways (animated glowing chevrons showing exact jump direction!)
+    for (const ramp of STUNT_RAMPS) {
+      if (!inView(ramp.x, ramp.y, 45)) continue;
+      const done = this.completedStunts.has(ramp.id);
+      ctx.save();
+      ctx.translate(ramp.x, ramp.y);
+      ctx.rotate(ramp.angle);
+      // Ground cast shadow under the steel ramp
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.fillRect(-5.8, -3.4, 13.8, 8.2);
+      // Approach runway lead-in markings ahead of the low entry (-21m -> -6.5m)
+      ctx.fillStyle = done ? 'rgba(34, 197, 94, 0.14)' : 'rgba(250, 204, 21, 0.14)';
+      ctx.fillRect(-20.5, -3.6, 14.0, 7.2);
+      const wave = (timeSec * 3.5) % 3;
+      for (let k = 0; k < 3; k++) {
+        const ax = -18.5 + k * 4.4;
+        const lit = Math.abs(wave - k) < 0.85;
+        ctx.strokeStyle = done
+          ? lit ? '#4ade80' : 'rgba(74, 222, 128, 0.35)'
+          : lit ? '#fde047' : 'rgba(250, 204, 21, 0.32)';
+        ctx.lineWidth = lit ? 1.5 : 1.0;
+        ctx.beginPath();
+        ctx.moveTo(ax - 1.4, -2.3);
+        ctx.lineTo(ax + 1.2, 0);
+        ctx.lineTo(ax - 1.4, 2.3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4. Police Roadblock Spike Strips
     for (const rb of this.roadblocks) {
       if (!inView(rb.x, rb.y, 30)) continue;
       ctx.save();
@@ -547,61 +662,159 @@ export class GTASystem {
       badge(st.x, st.y, 8.2, isPns ? "🎨 PAY 'N' SPRAY" : '🔧 KORJAUS', col);
     }
 
-    // 2. 12 3D Stunt Jump Ramps (Yellow-black chevron inclined wedge!)
+    // 2. 12 Arcade 3D Steel-Truss Stunt Ramps (Red/White Solid Back Wall + Animated Launch Chevrons!)
     for (const ramp of STUNT_RAMPS) {
-      if (!inView(ramp.x, ramp.y, 50)) continue;
+      if (!inView(ramp.x, ramp.y, 55)) continue;
       const c = Math.cos(ramp.angle), s = Math.sin(ramp.angle);
-      const len = 11.5, hw = 4.4;
+      const len = 13.0, hw = 3.9, hTop = 3.6;
       const pt = (lx, ly, lz) =>
         worldToScreen(ramp.x + lx * c - ly * s, ramp.y + lx * s + ly * c, lz, proj);
 
       const bL = pt(-len * 0.5, -hw, 0);
       const bR = pt(-len * 0.5, hw, 0);
-      const tR = pt(len * 0.5, hw, 3.4);
-      const tL = pt(len * 0.5, -hw, 3.4);
+      const tR = pt(len * 0.5, hw, hTop);
+      const tL = pt(len * 0.5, -hw, hTop);
       const fR = pt(len * 0.5, hw, 0);
       const fL = pt(len * 0.5, -hw, 0);
-
-      // Side vertical support face
-      ctx.fillStyle = '#334155';
-      ctx.beginPath();
-      ctx.moveTo(bR.x, bR.y);
-      ctx.lineTo(fR.x, fR.y);
-      ctx.lineTo(tR.x, tR.y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(bL.x, bL.y);
-      ctx.lineTo(fL.x, fL.y);
-      ctx.lineTo(tL.x, tL.y);
-      ctx.closePath();
-      ctx.fill();
-
-      // Inclined ramp deck (bright gold/amber with crisp border!)
       const done = this.completedStunts.has(ramp.id);
-      ctx.fillStyle = done ? '#22c55e' : '#f59e0b';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(bL.x, bL.y);
-      ctx.lineTo(bR.x, bR.y);
-      ctx.lineTo(tR.x, tR.y);
-      ctx.lineTo(tL.x, tL.y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
 
-      // Glowing launch chevrons
-      const m1 = pt(0, 0, 1.7);
-      const m2 = pt(len * 0.35, 0, 2.9);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(m1.x, m1.y);
-      ctx.lineTo(m2.x, m2.y);
-      ctx.stroke();
+      const drawSideTruss = (sideY, fillCol) => {
+        const p0 = pt(-len * 0.5, sideY, 0);
+        const p1 = pt(len * 0.5, sideY, 0);
+        const p2 = pt(len * 0.5, sideY, hTop);
+        ctx.fillStyle = fillCol;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
 
-      badge(ramp.x, ramp.y, 5.4, done ? '🚀 HYPPY ✓' : '🚀 STUNT JUMP', done ? '#86efac' : '#fde047');
+        // Steel cross-bracing struts inside the side triangle!
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.1;
+        const m1b = pt(-len * 0.1, sideY, 0);
+        const m1t = pt(-len * 0.1, sideY, hTop * 0.4);
+        const m2b = pt(len * 0.22, sideY, 0);
+        const m2t = pt(len * 0.22, sideY, hTop * 0.72);
+        ctx.beginPath();
+        ctx.moveTo(m1b.x, m1b.y);
+        ctx.lineTo(m1t.x, m1t.y);
+        ctx.lineTo(m2b.x, m2b.y);
+        ctx.lineTo(m2t.x, m2t.y);
+        ctx.stroke();
+      };
+
+      const drawBackWall = () => {
+        // Bold Red-and-White striped SOLID vertical back barrier wall!
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(fL.x, fL.y);
+        ctx.lineTo(fR.x, fR.y);
+        ctx.lineTo(tR.x, tR.y);
+        ctx.lineTo(tL.x, tL.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp white vertical hazard warning stripes across the solid back wall!
+        ctx.fillStyle = '#f8fafc';
+        for (let k = -2; k <= 2; k += 2) {
+          const y0 = (k - 0.45) * (hw / 3);
+          const y1 = (k + 0.45) * (hw / 3);
+          const a = pt(len * 0.5, y0, 0.2);
+          const b = pt(len * 0.5, y1, 0.2);
+          const d = pt(len * 0.5, y1, hTop - 0.2);
+          const e = pt(len * 0.5, y0, hTop - 0.2);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.lineTo(d.x, d.y);
+          ctx.lineTo(e.x, e.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+      };
+
+      const drawDeck = () => {
+        // Dark ribbed steel-asphalt launch deck
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(bL.x, bL.y);
+        ctx.lineTo(bR.x, bR.y);
+        ctx.lineTo(tR.x, tR.y);
+        ctx.lineTo(tL.x, tL.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Bold yellow/green side curb stripes running up both edges of the ramp!
+        const curbCol = done ? '#22c55e' : '#facc15';
+        for (const side of [-1, 1]) {
+          const o0 = pt(-len * 0.5, side * hw, 0.04);
+          const i0 = pt(-len * 0.5, side * (hw - 0.72), 0.04);
+          const i1 = pt(len * 0.5, side * (hw - 0.72), hTop + 0.04);
+          const o1 = pt(len * 0.5, side * hw, hTop + 0.04);
+          ctx.fillStyle = curbCol;
+          ctx.beginPath();
+          ctx.moveTo(o0.x, o0.y);
+          ctx.lineTo(i0.x, i0.y);
+          ctx.lineTo(i1.x, i1.y);
+          ctx.lineTo(o1.x, o1.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 3 Animated Glowing Chase Chevrons (>>>) running up the sloped deck!
+        const pulseStep = (timeSec * 4.5) % 3;
+        for (let k = 0; k < 3; k++) {
+          const frac = 0.2 + k * 0.27;
+          const x0 = -len * 0.5 + frac * len;
+          const xTip = x0 + 2.1;
+          const z0 = frac * hTop + 0.08;
+          const zTip = Math.min(hTop, (frac + 2.1 / len) * hTop) + 0.08;
+          const pL = pt(x0, -hw * 0.56, z0);
+          const pMid = pt(xTip, 0, zTip);
+          const pR = pt(x0, hw * 0.56, z0);
+          const lit = Math.abs(pulseStep - k) < 0.85;
+          ctx.strokeStyle = lit ? (done ? '#86efac' : '#ffffff') : done ? '#22c55e' : '#f59e0b';
+          ctx.lineWidth = Math.max(2.0, proj.zoom * (lit ? 0.36 : 0.24));
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pL.x, pL.y);
+          ctx.lineTo(pMid.x, pMid.y);
+          ctx.lineTo(pR.x, pR.y);
+          ctx.stroke();
+        }
+
+        // Bright glowing launch lip bar at the top edge!
+        ctx.strokeStyle = done ? '#4ade80' : '#38bdf8';
+        ctx.lineWidth = Math.max(2.6, proj.zoom * 0.36);
+        ctx.beginPath();
+        ctx.moveTo(tL.x, tL.y);
+        ctx.lineTo(tR.x, tR.y);
+        ctx.stroke();
+      };
+
+      // Painter's depth order for crisp 3D appearance from ALL camera angles!
+      const parts = [
+        { y: (fL.y + fR.y) * 0.5, fn: drawBackWall },
+        { y: (bL.y + fL.y) * 0.5, fn: () => drawSideTruss(-hw, '#334155') },
+        { y: (bR.y + fR.y) * 0.5, fn: () => drawSideTruss(hw, '#475569') },
+        { y: (bL.y + bR.y + tL.y + tR.y) * 0.25 + 6, fn: drawDeck },
+      ];
+      parts.sort((a, b) => a.y - b.y);
+      for (const p of parts) p.fn();
+
+      badge(ramp.x, ramp.y, 5.8, done ? '🚀 HYPPY ✓' : '🚀 STUNT JUMP', done ? '#86efac' : '#fde047');
     }
 
     // 3. Active Taxi Pickup / Dropoff 3D Marker

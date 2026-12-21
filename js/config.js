@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v2.2.2',
+  VERSION: 'v2.2.3',
   LAST_CHANGE:
-    '📱 iPhone-HUDin täysi uudelleenasettelu (0 päällekkäisyyttä!), katukisahaasteen Hyväksy/Kieltäydy-napit & täysi rauha poliisitakaa-ajon aikana (1★+)!',
+    '🚀 Upeat 3D-teräshyppyrit (oikeaan suuntaan hyppy, väärästä törmäys!), kiinteät törmäykset kaikkiin Joensuun maamerkkeihin & iso punaisena sykkivä kuntomittari alareunaan!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
