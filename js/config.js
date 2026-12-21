@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v1.8.0',
+  VERSION: 'v1.8.1',
   LAST_CHANGE:
-    'Moninpelitila (2–8 iPhonea samaan pelihuoneeseen yhdellä 4-numeron koodilla!), kuskin nimi, live-pelaajalista ja synkronoidut aseet & kisat!',
+    'Pilkon Citymarketin temppukenttä suurennettu (310×200 m), vähemmän kartioita ja leveä pujottelurata kunnon sladeille!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,
@@ -89,12 +89,12 @@ export const CONFIG = {
     hard: { id: 'hard', label: 'Vaikea', speedMult: 0.97, cornerSpeedMult: 0.98, weaponRate: 1.25, rubberBandSlow: 0.99 },
   },
 
-  // Pilkon K-Citymarket parking lot (real Joensuu Pilkko Linjatie coordinates!)
+  // Pilkon K-Citymarket parking lot — spacious 310m x 200m drift & slalom arena!
   PILKKO_LOT: {
     x: -2935,
     y: -3015,
-    w: 170,
-    h: 110,
+    w: 310,
+    h: 200,
     angle: -0.34,
   },
 

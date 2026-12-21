@@ -8,24 +8,24 @@ import { CONFIG } from './config.js';
 export const STUNT_COURSES = [
   {
     id: 'pujottelu',
-    name: 'Pujottelu (Slalom)',
-    subtitle: 'Rytmikäs kartiopujottelu ja tiukka neulansilmä Citymarketin parkkipaikalla',
-    goldTime: 24,
-    silverTime: 32,
-  },
-  {
-    id: 'kahdeksikko',
-    name: 'Kahdeksikko (Drift 8)',
-    subtitle: 'Kaksi isoa sladikierrosta kartiosaarekkeiden ympäri — puhdasta Mini-driftausta!',
+    name: 'Laaja Pujottelu (Slalom)',
+    subtitle: 'Avara, vauhdikas kartiopujottelu ja pitkä neulansilmä — tilaa kunnon sladeille!',
     goldTime: 26,
     silverTime: 35,
   },
   {
+    id: 'kahdeksikko',
+    name: 'Iso Kahdeksikko (Drift 8)',
+    subtitle: 'Kaksi avaraa sladikierrosta isojen kääntösaarekkeiden ympäri — puhdasta driftausta!',
+    goldTime: 28,
+    silverTime: 38,
+  },
+  {
     id: 'gymkhana',
-    name: 'Gymkhana Pro',
-    subtitle: 'Pujottelu, 360° donitsikierros keskitornin ympäri ja shikaanimaali!',
-    goldTime: 32,
-    silverTime: 42,
+    name: 'Gymkhana Pro (Avoin)',
+    subtitle: 'Vauhdikas S-mutka, iso 360° donitsikierros ja leveä shikaanimaali!',
+    goldTime: 34,
+    silverTime: 45,
   },
 ];
 
@@ -75,47 +75,45 @@ export function drawPilkkoLotGround(ctx) {
   ctx.lineWidth = 0.7;
   ctx.strokeRect(-hw + 1.5, -hh + 1.5, lot.w - 3, lot.h - 3);
 
-  // Authentic white parking bay markings along north & south edges
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-  ctx.lineWidth = 0.42;
-  for (let bx = -hw + 12; bx <= hw - 12; bx += 7.5) {
-    // Top row bays
+  // Authentic white parking bay markings along far north & south edges
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.lineWidth = 0.5;
+  for (let bx = -hw + 18; bx <= hw - 18; bx += 11) {
     ctx.beginPath();
     ctx.moveTo(bx, -hh + 3);
-    ctx.lineTo(bx, -hh + 13);
+    ctx.lineTo(bx, -hh + 15);
     ctx.stroke();
-    // Bottom row bays
     ctx.beginPath();
     ctx.moveTo(bx, hh - 3);
-    ctx.lineTo(bx, hh - 13);
+    ctx.lineTo(bx, hh - 15);
     ctx.stroke();
   }
 
-  // Central dashed parking aisles
-  ctx.setLineDash([4, 5]);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+  // Wide central dashed drift lanes
+  ctx.setLineDash([6, 8]);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.beginPath();
-  ctx.moveTo(-hw + 10, -18);
-  ctx.lineTo(hw - 10, -18);
-  ctx.moveTo(-hw + 10, 18);
-  ctx.lineTo(hw - 10, 18);
+  ctx.moveTo(-hw + 16, -34);
+  ctx.lineTo(hw - 16, -34);
+  ctx.moveTo(-hw + 16, 34);
+  ctx.lineTo(hw - 16, 34);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Storefront pedestrian zebra crossing on the west/north entrance
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  for (let z = -22; z <= 22; z += 4.2) {
-    ctx.fillRect(-hw + 4, z, 7.5, 2.0);
+  // Storefront pedestrian zebra crossing on the west entrance
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  for (let z = -34; z <= 34; z += 5.2) {
+    ctx.fillRect(-hw + 4, z, 9.0, 2.4);
   }
 
   // Iconic orange Citymarket painted lot emblem
   ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
-  ctx.fillRect(-38, -hh + 1, 76, 8);
-  ctx.font = '900 5.2px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillRect(-58, -hh + 2, 116, 11);
+  ctx.font = '900 7.0px -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(255, 237, 213, 0.75)';
-  ctx.fillText('K-CITYMARKET PILKKO • TEMPPUPARKKI', 0, -hh + 5);
+  ctx.fillStyle = 'rgba(255, 237, 213, 0.78)';
+  ctx.fillText('K-CITYMARKET PILKKO • SLADIPARKKI', 0, -hh + 7.5);
 
   ctx.restore();
 }
@@ -150,8 +148,8 @@ export class StuntManager {
   }
 
   /**
-   * Populates Pilkon K-Citymarket parking lot with interactive knockable slalom & drift cones
-   * during Freemode too, so visiting Pilkko in open-world always has traffic cones to weave through!
+   * Populates Pilkon K-Citymarket parking lot with spacious, wide-drift slalom cones
+   * during Freemode too — plenty of room for huge sideways Mini Cooper slides!
    */
   setupFreePlayCones() {
     this.reset();
@@ -172,30 +170,22 @@ export class StuntManager {
       });
     };
 
-    // Border safety cones around the parking lot
-    for (let x = -72; x <= 72; x += 20) {
-      addCone(x, -46);
-      addCone(x, 46);
-    }
-
-    // Center slalom row along the main aisle (fun straight weave!)
-    for (let x = -54; x <= 54; x += 13.5) {
+    // Wide, uncluttered 6-cone slalom row down the center (42m between cones — huge drift room!)
+    for (let x = -105; x <= 105; x += 42) {
       addCone(x, 0);
     }
 
-    // North & south chicane pairs
-    for (let x = -46; x <= 46; x += 23) {
-      addCone(x, -22);
-      addCone(x + 8, -30);
-      addCone(x, 22);
-      addCone(x + 8, 30);
+    // Two wide open drift-donut apex clusters on north & south sides
+    for (const [cx, cy] of [[-55, -52], [55, 52]]) {
+      addCone(cx, cy);
+      addCone(cx + 8, cy);
+      addCone(cx - 8, cy);
     }
 
-    // Two circular drift-donut cone rings on the east & west sides
-    for (const cx of [-34, 34]) {
-      for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
-        addCone(cx + Math.cos(a) * 8.5, Math.sin(a) * 8.5 + (cx < 0 ? 18 : -18));
-      }
+    // Sparse corner markers so the 310x200m drift pad feels wide open
+    for (const x of [-135, 0, 135]) {
+      addCone(x, -86);
+      addCone(x, 86);
     }
   }
 
@@ -219,7 +209,7 @@ export class StuntManager {
       });
     };
 
-    const addGate = (lx, ly, dirAngleLocal, width = 13.5, isFinish = false) => {
+    const addGate = (lx, ly, dirAngleLocal, width = 25, isFinish = false) => {
       const center = lotToWorld(lx, ly);
       const worldAngle = CONFIG.PILKKO_LOT.angle + dirAngleLocal;
       const half = width * 0.5;
@@ -232,95 +222,97 @@ export class StuntManager {
         y: center.y,
         angle: worldAngle,
         width,
-        radius: half + 2.5,
+        radius: half + 3.5,
         isFinish,
         passed: false,
       });
     };
 
-    // Border safety cones along the parking lot edges
-    for (let x = -72; x <= 72; x += 18) {
-      addCone(x, -46);
-      addCone(x, 46);
-    }
+    // Just 4 subtle corner markers — ZERO cluttered perimeter walls so you can slide wide!
+    addCone(-142, -88);
+    addCone(142, -88);
+    addCone(-142, 88);
+    addCone(142, 88);
 
     if (def.id === 'pujottelu') {
-      // Slalom Sprint: start west -> rhythmic zig-zag slalom east -> sweeping hairpin -> return slalom west!
-      const sp = lotToWorld(-68, 22);
+      // Wide Sweeping Slalom: huge 50m+ spacing & 25m-wide gates built for real sideways drifting!
+      const sp = lotToWorld(-128, 42);
       this.startSpawn = { x: sp.x, y: sp.y, angle: CONFIG.PILKKO_LOT.angle };
 
-      // Outbound slalom cones down center line + alternating gates
-      addGate(-42, 22, 0, 14);
-      addCone(-26, 22);
-      addGate(-14, 12, 0, 14);
-      addCone(0, 22);
-      addGate(14, 30, 0, 14);
-      addCone(28, 22);
-      addGate(44, 14, -0.35, 15);
-      // Sweeping east hairpin around triple-cone island
-      addCone(56, 0);
-      addCone(56, 5);
-      addCone(56, -5);
-      addGate(64, -2, -Math.PI * 0.5, 16);
-      // Return lane west with high-speed drift chicane
-      addGate(42, -24, Math.PI, 15);
-      addCone(24, -24);
-      addGate(10, -14, Math.PI, 14);
-      addCone(-6, -24);
-      addGate(-22, -30, Math.PI, 14);
-      addGate(-52, -22, Math.PI, 15, true);
+      // Outbound wide sweeping slalom east
+      addGate(-82, 42, 0, 24);
+      addCone(-52, 42);
+      addGate(-26, 18, 0, 25);
+      addCone(4, 42);
+      addGate(32, 62, 0, 25);
+      addCone(62, 42);
+      addGate(92, 22, -0.45, 26);
+
+      // Massive sweeping east hairpin around single central apex cone
+      addCone(112, 0);
+      addGate(126, -4, -Math.PI * 0.5, 28);
+
+      // Fast sweeping return drift west
+      addGate(82, -46, Math.PI, 26);
+      addCone(46, -46);
+      addGate(16, -24, Math.PI, 25);
+      addCone(-20, -46);
+      addGate(-52, -62, Math.PI, 25);
+      addGate(-106, -42, Math.PI, 26, true);
     } else if (def.id === 'kahdeksikko') {
-      // Figure-8 Drift Arena around two big cone islands!
-      const sp = lotToWorld(-66, 0);
+      // Huge Figure-8 Drift Arena around two widely spaced islands (-62, 0) & (+62, 0)!
+      const sp = lotToWorld(-126, 0);
       this.startSpawn = { x: sp.x, y: sp.y, angle: CONFIG.PILKKO_LOT.angle };
 
-      // Left island (-28, 0) & Right island (+28, 0)
-      for (const cx of [-28, 28]) {
-        for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
-          addCone(cx + Math.cos(a) * 10.5, Math.sin(a) * 10.5);
+      // Clean 4-cone islands (far fewer cones, tons of room to hold a full-lock slide!)
+      for (const cx of [-62, 62]) {
+        for (let a = 0; a < Math.PI * 2; a += Math.PI * 0.5) {
+          addCone(cx + Math.cos(a) * 14, Math.sin(a) * 14);
         }
       }
 
-      // Figure-8 gate sequence
-      addGate(-28, 24, 0, 16);
-      addGate(0, 0, -0.7, 16);
-      addGate(28, -24, 0, 16);
-      addGate(52, 0, Math.PI * 0.5, 16);
-      addGate(28, 24, Math.PI, 16);
-      addGate(0, 0, Math.PI + 0.7, 16);
-      addGate(-28, -24, Math.PI, 16);
-      addGate(-52, 0, Math.PI * 0.5, 16);
-      // Second sweep finish
-      addGate(-28, 24, 0, 16);
-      addGate(0, 0, -0.7, 16, true);
+      // Sweeping Figure-8 gates (27m wide!)
+      addGate(-62, 48, 0, 27);
+      addGate(0, 0, -0.65, 28);
+      addGate(62, -48, 0, 27);
+      addGate(112, 0, Math.PI * 0.5, 28);
+      addGate(62, 48, Math.PI, 27);
+      addGate(0, 0, Math.PI + 0.65, 28);
+      addGate(-62, -48, Math.PI, 27);
+      addGate(-112, 0, Math.PI * 0.5, 28);
+      // Finish sweep
+      addGate(-62, 48, 0, 27);
+      addGate(0, 0, -0.65, 28, true);
     } else {
-      // Gymkhana Pro: Slalom + 360° Donut Ring + Tight Finish Chicane!
-      const sp = lotToWorld(-68, -24);
+      // Gymkhana Pro (Wide Open): Fast S-bend + Huge 360° Donut + Sweeping Finish!
+      const sp = lotToWorld(-128, -46);
       this.startSpawn = { x: sp.x, y: sp.y, angle: CONFIG.PILKKO_LOT.angle };
 
-      // Opening fast slalom
-      addGate(-44, -24, 0, 13.5);
-      addCone(-28, -24);
-      addGate(-14, -14, 0, 13.5);
-      // Central 360° donut tower at (14, 0)
-      addCone(14, 0);
-      for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
-        addCone(14 + Math.cos(a) * 6.5, Math.sin(a) * 6.5);
+      // Fast opening drift sweep
+      addGate(-82, -46, 0, 25);
+      addCone(-48, -46);
+      addGate(-22, -24, 0, 25);
+
+      // Huge open central 360° drift circle at (22, 0) — just 4 cones in center!
+      for (let a = 0; a < Math.PI * 2; a += Math.PI * 0.5) {
+        addCone(22 + Math.cos(a) * 11, Math.sin(a) * 11);
       }
-      addGate(14, -22, 0, 15);
-      addGate(36, 0, Math.PI * 0.5, 15);
-      addGate(14, 24, Math.PI, 15);
-      addGate(-8, 0, -Math.PI * 0.5, 15);
-      // Exit into east hairpin
-      addGate(18, -24, 0, 15);
-      addGate(58, -8, Math.PI * 0.5, 16);
-      addGate(48, 28, Math.PI, 15);
-      // Final slalom weave to checkered gate
-      addCone(20, 26);
-      addGate(4, 18, Math.PI, 13.5);
-      addCone(-14, 26);
-      addGate(-32, 30, Math.PI, 13.5);
-      addGate(-58, 20, Math.PI, 15, true);
+      addGate(22, -48, 0, 27);
+      addGate(70, 0, Math.PI * 0.5, 27);
+      addGate(22, 48, Math.PI, 27);
+      addGate(-26, 0, -Math.PI * 0.5, 27);
+
+      // Sweeping east hairpin
+      addGate(34, -52, 0, 26);
+      addGate(118, -10, Math.PI * 0.5, 28);
+      addGate(96, 56, Math.PI, 26);
+
+      // Wide sweeping finish slalom
+      addCone(42, 52);
+      addGate(12, 32, Math.PI, 25);
+      addCone(-26, 52);
+      addGate(-60, 62, Math.PI, 25);
+      addGate(-112, 42, Math.PI, 26, true);
     }
   }
 

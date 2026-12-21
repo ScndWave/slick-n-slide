@@ -995,9 +995,11 @@ class GameApp {
       this.stunt.setupFreePlayCones();
 
       const zone = CONFIG.SPAWN_ZONES[this.selectedSpawnIdx];
+      const pilkkoStartX = CONFIG.PILKKO_LOT.x - Math.cos(CONFIG.PILKKO_LOT.angle) * 124;
+      const pilkkoStartY = CONFIG.PILKKO_LOT.y - Math.sin(CONFIG.PILKKO_LOT.angle) * 124;
       const spawn =
         zone.id === 'pilkko'
-          ? { x: CONFIG.PILKKO_LOT.x - 58, y: CONFIG.PILKKO_LOT.y + 18, angle: CONFIG.PILKKO_LOT.angle }
+          ? { x: pilkkoStartX, y: pilkkoStartY, angle: CONFIG.PILKKO_LOT.angle }
           : zone.id === 'lentoasema'
           ? { x: -7700, y: -6260, angle: -0.95 }
           : this.world.getNearestRoadSpawn(zone.x, zone.y);

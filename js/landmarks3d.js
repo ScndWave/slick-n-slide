@@ -820,11 +820,11 @@ export function drawSpecialLandmarks3D(ctx, worldToScreen, proj, minX, minY, max
   // 15. PILKON K-CITYMARKET (Orange storefront fascia beside Stunt Parking Lot!)
   // =========================================================================
   const lot = CONFIG.PILKKO_LOT;
-  if (inView(lot.x, lot.y, 160)) {
+  if (inView(lot.x, lot.y, 260)) {
     const c = Math.cos(lot.angle), s = Math.sin(lot.angle);
-    const storeCx = lot.x + (-lot.w * 0.5 - 16) * c;
-    const storeCy = lot.y + (-lot.w * 0.5 - 16) * s;
-    const storeBase = rectWorld(storeCx, storeCy, 14, 46, lot.angle);
+    const storeCx = lot.x + (-lot.w * 0.5 - 18) * c;
+    const storeCy = lot.y + (-lot.w * 0.5 - 18) * s;
+    const storeBase = rectWorld(storeCx, storeCy, 16, 68, lot.angle);
     drawWorldPrism(
       ctx,
       worldToScreen,

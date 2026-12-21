@@ -272,7 +272,7 @@ export class Renderer {
 
     // Custom high-detail Pilkon Citymarket parking lot, Joensuu Landmarks ground & Airport apron/driveway!
     const lot = CONFIG.PILKKO_LOT;
-    if (maxX >= lot.x - 160 && minX <= lot.x + 160 && maxY >= lot.y - 160 && minY <= lot.y + 160) {
+    if (maxX >= lot.x - 260 && minX <= lot.x + 260 && maxY >= lot.y - 260 && minY <= lot.y + 260) {
       drawPilkkoLotGround(ctx);
     }
     drawSpecialLandmarksGround(ctx, minX, minY, maxX, maxY);
