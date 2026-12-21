@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v2.0.0',
+  VERSION: 'v2.1.0',
   LAST_CHANGE:
-    '🎨 Autotallin tuunaus (värit, vauhtiraidat, ruutukatto, liekit & vanteet) + 50% downgrade, oikeat 3D-sillat (kaiteet & valopylväät!), kovemmat katukisat, Läheltä piti ×5 -combo & Joensuu-haasteet!',
+    "🔥 GTA-päivitys: Pay 'n' Spray -maalaamot, Joensuun Taksi-keikat, 3★–5★ poliisien piikkimatot, 12 Stunt-hyppyramppia hidastuksella & auton vahinkomittari + ABC-korjauspisteet!",
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,

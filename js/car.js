@@ -55,11 +55,16 @@ export class Car {
     this.oilSlipTimer = 0;
     this.oilImmunityTimer = 0;
 
-    // Water & Bridge Fall recovery state!
+    // Water, Bridge Fall, Stunt Jump 3D Air & Vehicle Damage (GTA!)
     this.hazardState = null; // null | 'water' | 'bridge_fall'
     this.hazardTimer = 0;
-    this.fallZ = 0;          // vertical offset in 3D (drops negative when falling off bridge!)
+    this.fallZ = 0;          // negative when falling off bridge
     this.fallVz = 0;
+    this.jumpZ = 0;          // positive when soaring off a Stunt Ramp!
+    this.jumpVz = 0;
+    this.hp = 100;
+    this.maxHp = 100;
+    this.flatTireTimer = 0;
     this.wasOnBridge = false;
     this.safeSaveTimer = 0;
     this.respawnGraceTimer = 0;
@@ -214,6 +219,15 @@ export class Car {
     return lost;
   }
 
+  takeDamage(rawAmount) {
+    if (this.role !== 'player' || this.hp <= 0) return 0;
+    const armLv = this.upgrades?.levels?.armor || 0;
+    const mult = Math.max(0.45, 1.0 - armLv * 0.11);
+    const dmg = Math.max(1, Math.round(rawAmount * mult));
+    this.hp = Math.max(0, this.hp - dmg);
+    return dmg;
+  }
+
   update(dt, world, particles, sound) {
     if (this.oilCooldown > 0) this.oilCooldown -= dt;
     if (this.missileCooldown > 0) this.missileCooldown -= dt;
@@ -221,7 +235,18 @@ export class Car {
     if (this.turboTimer > 0) this.turboTimer -= dt;
     if (this.oilSlipTimer > 0) this.oilSlipTimer = Math.max(0, this.oilSlipTimer - dt);
     if (this.respawnGraceTimer > 0) this.respawnGraceTimer = Math.max(0, this.respawnGraceTimer - dt);
+    if (this.flatTireTimer > 0) this.flatTireTimer = Math.max(0, this.flatTireTimer - dt);
     if (this.role === 'police') this.sirenClock += dt * 9.5;
+
+    // 3D Stunt Jump arc physics (soaring over Joensuu streets, canals & roadblocks!)
+    if (this.jumpZ > 0 || this.jumpVz > 0) {
+      this.jumpVz -= 26.0 * dt;
+      this.jumpZ += this.jumpVz * dt;
+      if (this.jumpZ <= 0) {
+        this.jumpZ = 0;
+        this.jumpVz = 0;
+      }
+    }
 
     // Handle active Water Splash or Bridge Fall countdown -> auto-respawn back to road!
     if (this.hazardState) {
@@ -296,7 +321,8 @@ export class Car {
       const u = this.upgrades;
       const isTraffic = this.role === 'traffic' && !this.streetRacing;
       const isPolice = this.role === 'police';
-      const maxSpd = isTraffic
+      const flatMult = this.flatTireTimer > 0 ? 0.68 : 1.0;
+      const maxSpd = (isTraffic
         ? this.trafficTargetSpeed
         : isPolice
         ? this.sirenActive
@@ -305,7 +331,7 @@ export class Car {
         : this.turboTimer > 0
         ? CONFIG.TURBO_MAX_SPEED * (u ? u.turboSpeedMult : 1.0)
         : CONFIG.MAX_SPEED *
-          (this.role === 'ai' || this.streetRacing ? this.aiSpeedFactor : u ? u.speedMult : 1.0);
+          (this.role === 'ai' || this.streetRacing ? this.aiSpeedFactor : u ? u.speedMult : 1.0)) * flatMult;
 
       const cos0 = Math.cos(this.angle);
       const sin0 = Math.sin(this.angle);
@@ -514,7 +540,12 @@ export class Car {
     const W = CONFIG.CAR_WIDTH;
     const isPolice = this.role === 'police';
     const roofCol = this.color.roof || '#f8fafc';
-    const scaleFall = this.hazardState === 'bridge_fall' ? Math.max(0.45, 1 + this.fallZ * 0.05) : 1;
+    const scaleFall =
+      this.hazardState === 'bridge_fall'
+        ? Math.max(0.45, 1 + this.fallZ * 0.05)
+        : this.jumpZ > 0
+        ? 1 + Math.min(0.45, this.jumpZ * 0.045)
+        : 1;
 
     ctx.save();
     ctx.translate(this.x, this.y);

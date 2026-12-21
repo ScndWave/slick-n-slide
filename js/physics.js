@@ -35,13 +35,14 @@ export function resolveWorldCollisions(
   sound,
   onPlayerImpact,
   onPlayerCarHit,
-  onHazardEvent
+  onHazardEvent,
+  damageEnabled = false
 ) {
   const r = CONFIG.CAR_RADIUS;
 
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i];
-    if (car.hazardState) continue;
+    if (car.hazardState || car.jumpZ > 1.8) continue;
 
     // 1. Shrunk building collisions
     const bHit = world.resolveBuildingCollision(car.x, car.y, r);
@@ -59,6 +60,9 @@ export function resolveWorldCollisions(
         if (impact > 6) {
           particles.spawnSparks(car.x - bHit.nx * r, car.y - bHit.ny * r, 7);
           if (car.role === 'player') {
+            if (damageEnabled && impact > 9.5) {
+              car.takeDamage((impact - 7.5) * 1.4);
+            }
             sound.playCollision(Math.min(1, impact / 22));
             onPlayerImpact?.(Math.min(0.85, impact / 24));
           }
@@ -108,10 +112,10 @@ export function resolveWorldCollisions(
   const minDist = r * 2.02;
   for (let i = 0; i < cars.length; i++) {
     const a = cars[i];
-    if (a.hazardState) continue;
+    if (a.hazardState || a.jumpZ > 1.8) continue;
     for (let j = i + 1; j < cars.length; j++) {
       const c = cars[j];
-      if (c.hazardState) continue;
+      if (c.hazardState || c.jumpZ > 1.8) continue;
       const dx = c.x - a.x;
       const dy = c.y - a.y;
       const distSq = dx * dx + dy * dy;
@@ -141,7 +145,11 @@ export function resolveWorldCollisions(
         if (impact > 5) {
           particles.spawnSparks((a.x + c.x) * 0.5, (a.y + c.y) * 0.5, 8);
           if (a.role === 'player' || c.role === 'player') {
+            const pCar = a.role === 'player' ? a : c;
             const other = a.role === 'player' ? c : a;
+            if (damageEnabled && impact > 9.0) {
+              pCar.takeDamage((impact - 7.0) * (other.role === 'police' ? 1.5 : 1.1));
+            }
             sound.playCollision(Math.min(1, impact / 24));
             onPlayerImpact?.(Math.min(0.85, impact / 25));
             onPlayerCarHit?.(other, impact);

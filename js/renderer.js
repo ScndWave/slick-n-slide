@@ -145,7 +145,7 @@ export class Renderer {
   /**
    * Renders either full-screen 1-Player view OR side-by-side Split-Screen 2-Player view!
    */
-  renderWorld(world, track, cars, weapons, particles, players, timeSec, bustedProgress = 0, stunt = null, streetRace = null, coinMgr = null) {
+  renderWorld(world, track, cars, weapons, particles, players, timeSec, bustedProgress = 0, stunt = null, streetRace = null, coinMgr = null, gta = null) {
     const ctx = this.ctx;
     const w = this.viewW;
     const h = this.viewH;
@@ -168,7 +168,8 @@ export class Renderer {
         false,
         stunt,
         streetRace,
-        coinMgr
+        coinMgr,
+        gta
       );
       return;
     }
@@ -190,7 +191,8 @@ export class Renderer {
       true,
       stunt,
       streetRace,
-      coinMgr
+      coinMgr,
+      gta
     );
     this._renderViewport(
       ctx,
@@ -207,7 +209,8 @@ export class Renderer {
       true,
       stunt,
       streetRace,
-      coinMgr
+      coinMgr,
+      gta
     );
 
     // Crisp glowing center divider between P1 and P2 screens
@@ -234,7 +237,8 @@ export class Renderer {
     isSplit,
     stunt = null,
     streetRace = null,
-    coinMgr = null
+    coinMgr = null,
+    gta = null
   ) {
     const zoom = cam.currentZoom;
     const isChase = this.cameraMode === 'chase3d';
@@ -290,6 +294,9 @@ export class Renderer {
     }
     if (streetRace && streetRace.active) {
       this._drawStreetRaceGroundOverlay(ctx, streetRace, timeSec);
+    }
+    if (gta) {
+      gta.drawGround(ctx, minX, minY, maxX, maxY, timeSec);
     }
 
     particles.drawSkids(ctx);
@@ -362,6 +369,18 @@ export class Renderer {
         timeSec
       );
     }
+    if (gta) {
+      gta.draw3D(
+        ctx,
+        (wx, wy, wz, p) => this._worldToScreen(wx, wy, wz, p),
+        proj,
+        minX,
+        minY,
+        maxX,
+        maxY,
+        timeSec
+      );
+    }
     this._drawTrafficSigns3D(ctx, world, minX, minY, maxX, maxY, proj);
 
     if (isChase) {
@@ -372,7 +391,7 @@ export class Renderer {
       ctx.fillRect(vp.x, vp.y, vp.w, vp.h * 0.22);
     }
 
-    // Directional checkpoint, stunt-gate, or street-race finish arrow for this viewport's player
+    // Directional checkpoint, stunt-gate, street-race finish, or GTA Taxi Gig arrow!
     const guideTarget =
       track && focusCar && !focusCar.finished
         ? track.checkpoints[focusCar.nextCheckpoint]
@@ -380,6 +399,8 @@ export class Renderer {
         ? stunt.gates[stunt.nextGateIdx]
         : streetRace && streetRace.active && streetRace.finish && focusCar
         ? streetRace.finish
+        : gta && gta.activeGig && focusCar
+        ? gta.activeGig
         : null;
 
     if (guideTarget && focusCar) {
@@ -621,7 +642,7 @@ export class Renderer {
     const isPolice = car.role === 'police';
     const braking = car.input.throttle < 0 || car.input.drift;
     const roofCol = isPolice ? '#f8fafc' : car.color.roof || '#f8fafc';
-    const zOff = car.fallZ || 0;
+    const zOff = (car.fallZ || 0) + (car.jumpZ || 0);
 
     const pt = (lx, ly, lz) => {
       const wx = car.x + lx * cos - ly * sin;
@@ -1491,7 +1512,7 @@ export class Renderer {
    * 1P mode: Rotating GPS radar with P1 fixed center pointing UP + orbiting N compass!
    * 2P mode: Shared dynamic minimap auto-framing BOTH P1 (gold) & P2 (cyan)!
    */
-  renderMinimap(world, track, cars, players, mapSizeMode = 'normal', timeSec = 0, streetRace = null) {
+  renderMinimap(world, track, cars, players, mapSizeMode = 'normal', timeSec = 0, streetRace = null, gta = null) {
     const ctx = this.miniCtx;
     const cw = this.minimapCanvas.width;
     const ch = this.minimapCanvas.height;
@@ -1587,6 +1608,35 @@ export class Renderer {
         ctx.lineWidth = Math.max(4, span * 0.005);
         ctx.beginPath();
         ctx.arc(f.x, f.y, Math.max(22, span * 0.024), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // GTA Icons on GPS Minimap: Pay 'n' Spray (cyan), Repair (green), Taxi Gig (gold/green)!
+    if (gta) {
+      const mDot = Math.max(18, span * 0.02);
+      // Repair & Pay 'n' Spray beacons
+      if (gta.minimapStations) {
+        for (const st of gta.minimapStations) {
+          if (st.x < minX || st.x > maxX || st.y < minY || st.y > maxY) continue;
+          ctx.fillStyle = st.kind === 'pns' ? '#22d3ee' : '#4ade80';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = mDot * 0.25;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, mDot * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      // Active Taxi Pickup / Dropoff pulsing marker
+      const gigT = gta.activeGig || gta.gigPickup;
+      if (gigT) {
+        ctx.fillStyle = gta.activeGig ? '#facc15' : '#22c55e';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = mDot * 0.28;
+        ctx.beginPath();
+        ctx.arc(gigT.x, gigT.y, mDot * (1.15 + 0.2 * Math.sin(timeSec * 8)), 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }

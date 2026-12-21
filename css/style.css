@@ -1917,3 +1917,76 @@ body,
   color: #94a3b8;
   font-weight: 700;
 }
+
+/* GTA VEHICLE HEALTH BAR & TAXI GIG BANNER */
+.hud-hp-wrap {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hp-icon {
+  font-size: 11px;
+}
+
+.hp-track {
+  flex: 1;
+  min-width: 72px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.hp-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #22c55e, #4ade80);
+  transition: width 0.12s ease;
+}
+
+.hp-fill.warn {
+  background: linear-gradient(90deg, #f59e0b, #facc15);
+}
+
+.hp-fill.crit {
+  background: linear-gradient(90deg, #dc2626, #ef4444);
+}
+
+@media (max-height: 540px) {
+  .hud-hp-wrap {
+    margin-top: 0;
+  }
+  .hp-track {
+    min-width: 50px;
+    height: 6px;
+  }
+}
+
+.taxi-gig-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(234, 179, 8, 0.94), rgba(202, 138, 4, 0.94));
+  border: 1.5px solid #0f172a;
+  color: #090d14;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 4px 16px rgba(234, 179, 8, 0.45);
+}
+
+.tg-time {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fde047;
+}
+
+.tg-dist {
+  font-size: 11px;
+  opacity: 0.85;
+}

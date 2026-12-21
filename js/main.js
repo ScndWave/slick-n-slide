@@ -24,6 +24,7 @@ import { GarageShowroom } from './garageView.js';
 import { MissionManager } from './missions.js';
 import { CoinManager } from './coins.js';
 import { isInsideAirportTarmac } from './landmarks3d.js';
+import { GTASystem } from './gta.js';
 import { Renderer } from './renderer.js';
 
 function formatTime(sec) {
@@ -51,6 +52,7 @@ class GameApp {
     this.showroom = new GarageShowroom(document.getElementById('garagePreviewCanvas'));
     this.missions = new MissionManager();
     this.coins = new CoinManager();
+    this.gta = new GTASystem();
     this.garageTab = 'upgrades';
     this.nearMissCooldowns = new Map();
     this.airportVisited = false;
@@ -145,6 +147,12 @@ class GameApp {
       streetRaceRival: document.getElementById('streetRaceRival'),
       streetRaceDist: document.getElementById('streetRaceDist'),
       streetRaceLead: document.getElementById('streetRaceLead'),
+      hudHpWrap: document.getElementById('hudHpWrap'),
+      hudHpFill: document.getElementById('hudHpFill'),
+      taxiGigBar: document.getElementById('taxiGigBar'),
+      taxiGigDest: document.getElementById('taxiGigDest'),
+      taxiGigTime: document.getElementById('taxiGigTime'),
+      taxiGigDist: document.getElementById('taxiGigDist'),
       netStatusBadge: document.getElementById('netStatusBadge'),
       streamBadge: document.getElementById('streamBadge'),
       hudOilCount: document.getElementById('hudOilCount'),
@@ -1024,12 +1032,27 @@ class GameApp {
     if (mult > 1) this._recordMission('combo_mult', mult);
   }
 
+  _applyRandomRespray() {
+    const ownedPool = CONFIG.CAR_COLORS.map((_, idx) => idx).filter(
+      (idx) => idx !== this.selectedColorIdx && this.garage.isPaintOwned(idx)
+    );
+    if (!ownedPool.length) return;
+    const nextIdx = ownedPool[Math.floor(Math.random() * ownedPool.length)];
+    this.selectedColorIdx = nextIdx;
+    if (this.playerCar) {
+      this.playerCar.color = CONFIG.CAR_COLORS[nextIdx];
+    }
+    this.ui.colorPicker?.querySelectorAll('.color-dot').forEach((d, i) => d.classList.toggle('active', i === nextIdx));
+    this.net.setLocalProfile(this.ui.wlNameInput?.value || '', nextIdx);
+  }
+
   openMenu() {
     this.state = 'menu';
     this.sound.silenceContinuous();
     this.police.reset();
     this.stunt.reset();
     this.streetRace.reset();
+    this.gta.resetSession();
     this.coins.clear();
     this._setMapSize(0);
     this.ui.hud.classList.add('hidden');
@@ -1037,6 +1060,8 @@ class GameApp {
     this.ui.hud2PWrap.classList.add('hidden');
     this.ui.hudStuntStats.classList.add('hidden');
     this.ui.streetRaceBar?.classList.add('hidden');
+    this.ui.hudHpWrap?.classList.add('hidden');
+    this.ui.taxiGigBar?.classList.add('hidden');
     this.ui.netStatusBadge?.classList.add('hidden');
     this.ui.pauseOverlay.classList.add('hidden');
     this.ui.finishOverlay.classList.add('hidden');
@@ -1113,6 +1138,7 @@ class GameApp {
     this.police.reset();
     this.stunt.reset();
     this.streetRace.reset();
+    this.gta.resetSession();
     this.coins.clear();
     this.garage.resetSession();
     this.nearMissCooldowns.clear();
@@ -1133,6 +1159,8 @@ class GameApp {
     this.ui.hud.classList.toggle('is-2p', is2P);
     this.ui.hud2PWrap.classList.toggle('hidden', !is2P);
     this.ui.streetRaceBar?.classList.add('hidden');
+    this.ui.taxiGigBar?.classList.add('hidden');
+    this.ui.hudHpWrap?.classList.toggle('hidden', this.mode !== 'free' || is2P);
     this.ui.netStatusBadge?.classList.toggle('hidden', !isNetMP);
 
     const p1Color = CONFIG.CAR_COLORS[this.selectedColorIdx];
@@ -1728,6 +1756,25 @@ class GameApp {
         }
         this.ui.bustedFill.style.width = `${Math.min(100, busted * 100)}%`;
       }
+
+      if (this.ui.hudHpWrap && this.ui.hudHpFill) {
+        this.ui.hudHpWrap.classList.remove('hidden');
+        const hpPct = Math.max(0, Math.min(100, (p.hp / (p.maxHp || 100)) * 100));
+        this.ui.hudHpFill.style.width = `${hpPct}%`;
+        this.ui.hudHpFill.classList.toggle('warn', hpPct < 50 && hpPct >= 24);
+        this.ui.hudHpFill.classList.toggle('crit', hpPct < 24);
+      }
+
+      if (this.ui.taxiGigBar) {
+        const gig = this.gta.activeGig;
+        this.ui.taxiGigBar.classList.toggle('hidden', !gig);
+        if (gig) {
+          const distM = Math.round(Math.hypot(gig.x - p.x, gig.y - p.y));
+          this.ui.taxiGigDest.textContent = gig.destName;
+          this.ui.taxiGigTime.textContent = `${Math.max(0, gig.timer).toFixed(1)}s`;
+          this.ui.taxiGigDist.textContent = `${distM}m`;
+        }
+      }
     }
   }
 
@@ -1821,6 +1868,8 @@ class GameApp {
       }
     }
 
+    const simDt = this.mode === 'free' ? dt * this.gta.getTimeScale() : dt;
+
     // AI & Traffic (Guest receives AI poses from Host over WebRTC P2P!)
     const aiCars = [];
     for (let i = 0; i < this.cars.length; i++) {
@@ -1828,10 +1877,10 @@ class GameApp {
       if (c.role === 'ai') {
         aiCars.push(c);
         if (!this.net.isGuest) {
-          updateRaceAI(c, dt, this.activeTrack, this.cars, this.weapons, this.sound, this.difficulty, this.playerCar);
+          updateRaceAI(c, simDt, this.activeTrack, this.cars, this.weapons, this.sound, this.difficulty, this.playerCar);
         }
       } else if (c.role === 'traffic') {
-        updateTrafficAI(c, dt, this.world, this.cars);
+        updateTrafficAI(c, simDt, this.world, this.cars);
       }
     }
 
@@ -1845,7 +1894,7 @@ class GameApp {
       const onCoinReward = (amt, x, y, lbl, isStreetWin) =>
         this._rewardCoins(amt, x, y, lbl, isStreetWin);
       this.police.update(
-        dt,
+        simDt,
         this.playerCar,
         this.world,
         this.cars,
@@ -1853,10 +1902,26 @@ class GameApp {
         (m, s) => this.showToast(m, s, 0),
         onCoinReward
       );
+      if (!isSplit) {
+        const prevCoins = this.garage.coins;
+        this.gta.update(
+          dt,
+          this.playerCar,
+          this.world,
+          this.police,
+          this.garage,
+          this.particles,
+          this.sound,
+          (m, s) => this.showToast(m, s, 0),
+          onCoinReward,
+          () => this._applyRandomRespray()
+        );
+        if (this.garage.coins !== prevCoins) this._syncCoinUI();
+      }
       if (!this.net.isActive && this.players.length === 1) {
         try {
           this.streetRace.update(
-            dt,
+            simDt,
             this.playerCar,
             this.world,
             this.cars,
@@ -1918,7 +1983,7 @@ class GameApp {
       if (c.role === 'remote') continue;
       if (c.role === 'ai' && this.net.isGuest) continue;
       const px = c.x, py = c.y;
-      c.update(dt, this.world, this.particles, this.sound);
+      c.update(simDt, this.world, this.particles, this.sound);
       if (!isFinite(c.x) || !isFinite(c.y) || !isFinite(c.vx) || !isFinite(c.vy)) {
         c.x = isFinite(px) ? px : 0;
         c.y = isFinite(py) ? py : 0;
@@ -1959,13 +2024,14 @@ class GameApp {
           );
         }
       },
-      (msg, shake) => this.showToast(msg, shake, 0)
+      (msg, shake) => this.showToast(msg, shake, 0),
+      this.mode === 'free' && !isSplit
     );
 
     if (this.stunt.active) {
       const stuntCars = this.remoteCars.size > 0 ? [...this.players, ...this.remoteCars.values()] : this.players;
       this.stunt.update(
-        dt,
+        simDt,
         stuntCars,
         this.sound,
         (msg, shake) => this.showToast(msg, shake, 0),
@@ -1974,7 +2040,7 @@ class GameApp {
     }
 
     this.weapons.update(
-      dt,
+      simDt,
       this.cars,
       this.world,
       this.activeTrack,
@@ -1984,10 +2050,10 @@ class GameApp {
     );
 
     if (this.mode === 'race') {
-      this._updateRaceProgress(dt);
+      this._updateRaceProgress(simDt);
     }
 
-    this.particles.update(dt);
+    this.particles.update(simDt);
 
     // Engine/drift audio driven by fastest/drifting human player
     const maxSpeedRatio = Math.max(...this.players.map((pl) => pl.speed / CONFIG.MAX_SPEED));
@@ -2032,6 +2098,7 @@ class GameApp {
       if (this.world.loadedSectors.size > 0) {
         const renderPlayers = this.state === 'menu' ? [] : this.players;
         const srObj = this.mode === 'free' && this.streetRace.active ? this.streetRace : null;
+        const gtaObj = this.mode === 'free' && this.state !== 'menu' ? this.gta : null;
         this.renderer.renderWorld(
           this.world,
           this.state === 'menu' ? null : this.activeTrack,
@@ -2043,7 +2110,8 @@ class GameApp {
           this.mode === 'free' ? this.police.bustedProgress : 0,
           this.stunt.active ? this.stunt : null,
           srObj,
-          this.state === 'menu' ? null : this.coins
+          this.state === 'menu' ? null : this.coins,
+          gtaObj
         );
         // Throttle radar minimap redraw to 15 FPS (every 4th frame) for silky 60 FPS in 2P & iPhone!
         if (this.state !== 'menu' && this.state !== 'loading' && this.frameCount % 4 === 0) {
@@ -2054,7 +2122,8 @@ class GameApp {
             this.players,
             this.mapSizes[this.mapSizeIdx],
             this.elapsedTime,
-            srObj
+            srObj,
+            gtaObj
           );
         }
       }

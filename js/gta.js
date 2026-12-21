@@ -1,0 +1,607 @@
+import { CONFIG } from './config.js';
+
+/**
+ * GTA Joensuu Open-World System ("GTA-elementit 1–5"):
+ *  1. Pay 'n' Spray & ABC/Huolto Repair Bays (clears Police Wanted Stars + 100% HP + fresh respray!)
+ *  2. Timed Joensuu Taxi / Delivery Gigs (pick up -> race clock to Joensuu landmarks for tips!)
+ *  3. Police Roadblocks & Spike Strips at 3★–5★ Wanted Levels (punctures tires if driven over!)
+ *  4. 12 Unique 3D Stunt Jumps across Joensuu with cinematic slow-mo & air-distance bonuses!
+ *  5. Vehicle Damage tracking (integrated with Car HP, hood smoke & tow-to-repair on breakdown!)
+ */
+
+const STUNT_SAVE_KEY = 'slick_joensuu_stunts_v1';
+
+export const REPAIR_STATIONS = [
+  { id: 'pns_keskusta', name: "Pay 'n' Spray Keskusta", kind: 'pns', x: 75, y: -135, radius: 15, repairCost: 40, sprayCost: 100 },
+  { id: 'pns_pilkko', name: "Pay 'n' Spray Pilkko", kind: 'pns', x: -2810, y: -2960, radius: 16, repairCost: 40, sprayCost: 100 },
+  { id: 'rep_mehtimaki', name: 'Mehtimäki Huolto', kind: 'repair', x: -1085, y: 115, radius: 15, repairCost: 35, sprayCost: 0 },
+  { id: 'rep_abc_marjala', name: 'ABC Marjala Huolto', kind: 'repair', x: -4760, y: -3845, radius: 18, repairCost: 35, sprayCost: 0 },
+  { id: 'rep_airport', name: 'Lentoasema EFJO Huolto', kind: 'repair', x: -7610, y: -6415, radius: 18, repairCost: 35, sprayCost: 0 },
+];
+
+export const STUNT_RAMPS = [
+  { id: 'r_tori', name: 'Rantakadun loikka', x: 68, y: 25, angle: 0.35 },
+  { id: 'r_kaupungintalo', name: 'Kaupungintalon ranta', x: 155, y: 92, angle: -0.4 },
+  { id: 'r_ilosaari', name: 'Ilosaaren Laguuni', x: 318, y: 235, angle: -0.2 },
+  { id: 'r_rautatie', name: 'Rautatieaseman hyppy', x: 605, y: 145, angle: -0.35 },
+  { id: 'r_penttila', name: 'Penttilänrannan loikka', x: 175, y: 765, angle: 2.7 },
+  { id: 'r_mehtimaki', name: 'Jäähallin suora', x: -1115, y: 115, angle: -0.25 },
+  { id: 'r_tiedepuisto', name: 'Tiedepuiston ramppi', x: -965, y: 310, angle: 1.35 },
+  { id: 'r_pilkko', name: 'Pilkon Citymarketin hyppy', x: -2935, y: -3015, angle: -0.34 },
+  { id: 'r_noljakka', name: 'Noljakan vauhtiloikka', x: -2840, y: -1780, angle: -0.6 },
+  { id: 'r_marjala', name: 'Marjalan kanavahyppy', x: -5010, y: -3425, angle: -0.4 },
+  { id: 'r_abc', name: 'ABC Marjalan ramppi', x: -4795, y: -3835, angle: 0.3 },
+  { id: 'r_airport', name: 'EFJO Kiitotie-jättiloikka', x: -7470, y: -6675, angle: 0.356 },
+];
+
+const GIG_DESTINATIONS = [
+  { name: 'Joensuun Tori', x: -10, y: -25 },
+  { name: 'Kaupungintalo', x: 95, y: 80 },
+  { name: 'Mehtimäen Jäähalli', x: -1105, y: 115 },
+  { name: 'Joensuun Tiedepuisto', x: -975, y: 315 },
+  { name: 'Joensuun Rautatieasema', x: 585, y: 135 },
+  { name: 'Ilosaari • Kerubi', x: 320, y: 135 },
+  { name: 'Pilkon Citymarket', x: -2935, y: -3015 },
+  { name: 'ABC Marjala', x: -4770, y: -3840 },
+  { name: 'Rantakylä', x: 2760, y: -2110 },
+  { name: 'Niinivaara', x: 1580, y: 550 },
+  { name: 'Joensuun Lentoasema (EFJO)', x: -7680, y: -6345 },
+];
+
+export class GTASystem {
+  constructor() {
+    this.minimapStations = REPAIR_STATIONS;
+    this.completedStunts = new Set();
+    this._loadStunts();
+
+    // Active Taxi/Delivery Gig
+    this.gigPickup = null;      // { x, y, label }
+    this.activeGig = null;      // { destName, x, y, timer, maxTime, baseReward }
+    this.gigCooldown = 3.0;
+    this.gigsCompleted = 0;
+
+    // Active Police Roadblocks & Spike Strips (3★–5★)
+    this.roadblocks = [];       // [{ x, y, angle, len, spawnedAt, hit }]
+    this.roadblockCooldown = 4.0;
+
+    // Station cooldowns & Jump Slow-mo
+    this.stationCooldown = 0;
+    this.rampCooldown = 0;
+    this.slowMoTimer = 0;
+    this.activeJumpRamp = null;
+    this.jumpStartPos = null;
+    this.towTimer = 0;
+  }
+
+  _loadStunts() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const raw = localStorage.getItem(STUNT_SAVE_KEY);
+      if (!raw) return;
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) arr.forEach((id) => this.completedStunts.add(id));
+    } catch {}
+  }
+
+  _saveStunts() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(STUNT_SAVE_KEY, JSON.stringify([...this.completedStunts]));
+    } catch {}
+  }
+
+  resetSession() {
+    this.gigPickup = null;
+    this.activeGig = null;
+    this.gigCooldown = 2.0;
+    this.roadblocks = [];
+    this.roadblockCooldown = 4.0;
+    this.stationCooldown = 0;
+    this.rampCooldown = 0;
+    this.slowMoTimer = 0;
+    this.activeJumpRamp = null;
+    this.jumpStartPos = null;
+    this.towTimer = 0;
+  }
+
+  getTimeScale() {
+    return this.slowMoTimer > 0 ? 0.56 : 1.0;
+  }
+
+  getNearestRepairStation(x, y) {
+    let best = REPAIR_STATIONS[0];
+    let bestD = Infinity;
+    for (const s of REPAIR_STATIONS) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  update(dt, playerCar, world, police, garage, particles, sound, onEvent, onCoinReward, onRespray) {
+    if (!playerCar) return;
+
+    if (this.stationCooldown > 0) this.stationCooldown -= dt;
+    if (this.rampCooldown > 0) this.rampCooldown -= dt;
+    if (this.slowMoTimer > 0) this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+
+    // -------------------------------------------------------------------------
+    // 1. BREAKDOWN & AUTO-TOW TO NEAREST REPAIR STATION (HP <= 0)
+    // -------------------------------------------------------------------------
+    if (playerCar.hp <= 0) {
+      playerCar.vx *= Math.max(0, 1 - 5 * dt);
+      playerCar.vy *= Math.max(0, 1 - 5 * dt);
+      if (this.towTimer <= 0) {
+        this.towTimer = 2.0;
+        particles.spawnExplosion(playerCar.x, playerCar.y);
+        sound.playExplosion();
+        onEvent?.('💥 AUTO HAJOSI! Hinataan lähimpään huoltoon (-35 €)...', 0.65);
+      } else {
+        this.towTimer -= dt;
+        if (this.towTimer <= 0) {
+          const st = this.getNearestRepairStation(playerCar.x, playerCar.y);
+          const sp = world.getNearestRoadSpawn(st.x, st.y);
+          playerCar.x = sp.x;
+          playerCar.y = sp.y;
+          playerCar.angle = sp.angle;
+          playerCar.vx = 0;
+          playerCar.vy = 0;
+          playerCar.hp = playerCar.maxHp;
+          playerCar.flatTireTimer = 0;
+          if (garage.coins >= 35) {
+            garage.coins -= 35;
+            garage._save();
+          }
+          this.stationCooldown = 5.0;
+          sound.playUpgrade();
+          onEvent?.(`🔧 Auto korjattu pisteellä: ${st.name}!`, 0);
+        }
+      }
+      return;
+    }
+
+    // Engine smoke & sparks when damaged!
+    if (!playerCar.hazardState && playerCar.hp < 50) {
+      const rate = playerCar.hp < 22 ? 14 : 6;
+      if (Math.random() < rate * dt) {
+        const fx = playerCar.x + Math.cos(playerCar.angle) * (CONFIG.CAR_LENGTH * 0.36);
+        const fy = playerCar.y + Math.sin(playerCar.angle) * (CONFIG.CAR_LENGTH * 0.36);
+        particles.spawnSmoke(
+          fx,
+          fy,
+          -playerCar.vx * 0.12,
+          -playerCar.vy * 0.12,
+          playerCar.hp < 22 ? 1.1 : 0.75,
+          playerCar.hp < 22 ? 'rgba(30, 41, 59, 0.78)' : 'rgba(203, 213, 225, 0.55)'
+        );
+        if (playerCar.hp < 22 && Math.random() < 0.35) {
+          particles.spawnSparks(fx, fy, 3);
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. PAY 'N' SPRAY & REPAIR BAYS
+    // -------------------------------------------------------------------------
+    if (this.stationCooldown <= 0 && !playerCar.hazardState && playerCar.jumpZ <= 0.2) {
+      for (const st of REPAIR_STATIONS) {
+        const d = Math.hypot(playerCar.x - st.x, playerCar.y - st.y);
+        if (d < st.radius) {
+          const isWanted = st.kind === 'pns' && police.wantedLevel > 0;
+          const needsRepair = playerCar.hp < playerCar.maxHp - 1 || playerCar.flatTireTimer > 0;
+          if (!isWanted && !needsRepair) continue;
+
+          const cost = isWanted ? st.sprayCost : st.repairCost;
+          if (garage.coins < cost && playerCar.hp > 25 && !isWanted) {
+            this.stationCooldown = 4.0;
+            onEvent?.(`🔧 ${st.name}: tarvitset ${cost} € korjaukseen!`);
+            break;
+          }
+
+          if (garage.coins >= cost) {
+            garage.coins -= cost;
+            garage._save();
+          }
+
+          playerCar.hp = playerCar.maxHp;
+          playerCar.flatTireTimer = 0;
+          this.stationCooldown = 7.0;
+
+          // Billowing Pay 'n' Spray paint cloud!
+          for (let k = 0; k < 14; k++) {
+            particles.spawnSmoke(
+              playerCar.x + (Math.random() - 0.5) * 4,
+              playerCar.y + (Math.random() - 0.5) * 4,
+              (Math.random() - 0.5) * 6,
+              (Math.random() - 0.5) * 6,
+              1.6,
+              isWanted ? 'rgba(56, 189, 248, 0.72)' : 'rgba(74, 222, 128, 0.65)'
+            );
+          }
+
+          if (isWanted) {
+            police.wantedLevel = 0;
+            police.heatScore = 0;
+            police.bustedProgress = 0;
+            police.isEscaping = false;
+            for (const pc of police.policeCars) pc.sirenActive = false;
+            this.roadblocks = [];
+            onRespray?.();
+            sound.playUpgrade();
+            onEvent?.(`🎨 PAY 'N' SPRAY! Uusi maali, 100% kunto & poliisit karistettu (-${cost} €)!`, 0.25);
+          } else {
+            sound.playUpgrade();
+            onEvent?.(`🔧 ${st.name}: Mini korjattu 100% kuntoon (-${cost} €)!`, 0.15);
+          }
+          break;
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. STUNT JUMPS (12 HYPPYRAMPPIA YMPÄRI JOENSUUTA!)
+    // -------------------------------------------------------------------------
+    if (this.activeJumpRamp && playerCar.jumpZ <= 0.05 && playerCar.jumpVz <= 0) {
+      // Just landed from a stunt jump!
+      const distM = Math.round(Math.hypot(playerCar.x - this.jumpStartPos.x, playerCar.y - this.jumpStartPos.y));
+      const ramp = this.activeJumpRamp;
+      this.activeJumpRamp = null;
+      this.jumpStartPos = null;
+      particles.spawnSparks(playerCar.x, playerCar.y, 10);
+      sound.playCollision(0.45);
+
+      if (distM >= 22) {
+        const isFirst = !this.completedStunts.has(ramp.id);
+        if (isFirst) {
+          this.completedStunts.add(ramp.id);
+          this._saveStunts();
+          const reward = 150 + Math.min(100, Math.round((distM - 22) * 1.5));
+          onCoinReward?.(reward, playerCar.x, playerCar.y, `🚀 STUNT ${distM}m +${reward} €`);
+          sound.playLapFanfare(true);
+          onEvent?.(
+            `🚀 UNIQUE STUNT JUMP! ${ramp.name}: ${distM} m (+${reward} €) • ${this.completedStunts.size}/${STUNT_RAMPS.length}`,
+            0.35
+          );
+        } else {
+          const reward = Math.min(55, Math.max(15, Math.round(distM * 0.7)));
+          onCoinReward?.(reward, playerCar.x, playerCar.y, `🚀 LOIKKA ${distM}m +${reward} €`);
+          sound.playCashRegister();
+          onEvent?.(`🚀 HYPPY! ${distM} metriä (+${reward} €)!`, 0.2);
+        }
+      }
+    }
+
+    if (this.rampCooldown <= 0 && !playerCar.hazardState && playerCar.jumpZ <= 0.05 && playerCar.speed > 17) {
+      for (const ramp of STUNT_RAMPS) {
+        const d = Math.hypot(playerCar.x - ramp.x, playerCar.y - ramp.y);
+        if (d < 9.5) {
+          this.rampCooldown = 2.6;
+          const launchV = Math.min(19.5, Math.max(10.5, playerCar.speed * 0.42));
+          playerCar.jumpVz = launchV;
+          playerCar.jumpZ = 0.25;
+          playerCar.triggerTurbo(0.75);
+          this.activeJumpRamp = ramp;
+          this.jumpStartPos = { x: playerCar.x, y: playerCar.y };
+          if (playerCar.speed > 26) {
+            this.slowMoTimer = 0.85;
+          }
+          sound.playMissileLaunch();
+          break;
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. TIMED TAXI / DELIVERY GIGS (JOENSUUN KEIKAT!)
+    // -------------------------------------------------------------------------
+    if (!this.activeGig) {
+      if (!this.gigPickup) {
+        this.gigCooldown -= dt;
+        if (this.gigCooldown <= 0 && world.roadEdges.length > 0) {
+          const edgeIdx = world.getRandomNearbyRoadEdge(playerCar.x, playerCar.y, 120, 380);
+          if (edgeIdx !== -1) {
+            const e = world.roadEdges[edgeIdx];
+            const pt = e.pts[Math.floor(e.pts.length * 0.5)];
+            this.gigPickup = { x: pt[0], y: pt[1], street: e.n || 'Joensuu' };
+          } else {
+            this.gigCooldown = 2.0;
+          }
+        }
+      } else {
+        const dPick = Math.hypot(playerCar.x - this.gigPickup.x, playerCar.y - this.gigPickup.y);
+        if (dPick > 650) {
+          // Relocate pickup closer to where player drove
+          this.gigPickup = null;
+          this.gigCooldown = 1.5;
+        } else if (dPick < 15 && !playerCar.hazardState) {
+          // Pick up passenger / package -> choose a real Joensuu landmark destination 500–2200m away!
+          const cands = GIG_DESTINATIONS.filter((dest) => {
+            const dd = Math.hypot(dest.x - playerCar.x, dest.y - playerCar.y);
+            return dd >= 450 && dd <= 2400;
+          });
+          const dest =
+            cands.length > 0
+              ? cands[Math.floor(Math.random() * cands.length)]
+              : GIG_DESTINATIONS[Math.floor(Math.random() * GIG_DESTINATIONS.length)];
+          const dist = Math.hypot(dest.x - playerCar.x, dest.y - playerCar.y);
+          const timeLimit = Math.max(22, Math.round(dist / 24 + 11));
+          const baseReward = Math.round(65 + dist * 0.055);
+          this.activeGig = {
+            destName: dest.name,
+            x: dest.x,
+            y: dest.y,
+            timer: timeLimit,
+            maxTime: timeLimit,
+            baseReward,
+          };
+          this.gigPickup = null;
+          sound.playPickup();
+          onEvent?.(`🚕 KEIKKA! Vie kyyti kohteeseen: ${dest.name} (${timeLimit} s • ~${baseReward} €)!`, 0.15);
+        }
+      }
+    } else {
+      this.activeGig.timer -= dt;
+      const distDest = Math.hypot(playerCar.x - this.activeGig.x, playerCar.y - this.activeGig.y);
+      if (distDest < 22) {
+        const timeBonus = Math.round(this.activeGig.timer * 3.2);
+        const totalPay = this.activeGig.baseReward + Math.max(0, timeBonus);
+        const destName = this.activeGig.destName;
+        this.activeGig = null;
+        this.gigCooldown = 4.0;
+        this.gigsCompleted++;
+        sound.playLapFanfare(true);
+        onCoinReward?.(totalPay, playerCar.x, playerCar.y, `🚕 KEIKKA +${totalPay} €`);
+        onEvent?.(`🚕 PERILLÄ (${destName})! +${totalPay} € (aikabonus +${timeBonus} €)!`, 0.2);
+      } else if (this.activeGig.timer <= 0) {
+        this.activeGig = null;
+        this.gigCooldown = 5.0;
+        sound.playBeep(false);
+        onEvent?.('🚕 Aika loppui! Asiakas nousi kyydistä — hae uusi keikka!', 0.15);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. POLICE ROADBLOCKS & SPIKE STRIPS (3★ – 5★ WANTED LEVELS!)
+    // -------------------------------------------------------------------------
+    if (police.wantedLevel < 3) {
+      if (this.roadblocks.length) this.roadblocks.length = 0;
+    } else {
+      // Remove distant roadblocks
+      for (let i = this.roadblocks.length - 1; i >= 0; i--) {
+        const rb = this.roadblocks[i];
+        if (Math.hypot(rb.x - playerCar.x, rb.y - playerCar.y) > 480) {
+          this.roadblocks.splice(i, 1);
+        }
+      }
+
+      this.roadblockCooldown -= dt;
+      if (this.roadblockCooldown <= 0 && this.roadblocks.length < 2 && playerCar.speed > 10) {
+        this.roadblockCooldown = 8.5;
+        const aheadX = playerCar.x + Math.cos(playerCar.angle) * 165;
+        const aheadY = playerCar.y + Math.sin(playerCar.angle) * 165;
+        const sp = world.getNearestRoadSpawn(aheadX, aheadY);
+        if (Math.hypot(sp.x - playerCar.x, sp.y - playerCar.y) > 85) {
+          this.roadblocks.push({
+            x: sp.x,
+            y: sp.y,
+            angle: sp.angle,
+            width: 11.5,
+            hit: false,
+          });
+          onEvent?.('🚧 POLIISIN TIESULKU & PIIKKIMATTO EDESSÄ — VÄISTÄ TAI HYPPÄÄ YLI!', 0.18);
+        }
+      }
+
+      // Check spike strip collision (can jump cleanly over it if jumpZ > 0.7!)
+      if (!playerCar.hazardState && playerCar.jumpZ < 0.7) {
+        for (const rb of this.roadblocks) {
+          if (rb.hit) continue;
+          // Spike strip sits on the right half of the roadblock; left side has a tight swerve gap!
+          const perpX = -Math.sin(rb.angle);
+          const perpY = Math.cos(rb.angle);
+          const sx = rb.x + perpX * 2.2;
+          const sy = rb.y + perpY * 2.2;
+          if (Math.hypot(playerCar.x - sx, playerCar.y - sy) < 5.2) {
+            rb.hit = true;
+            const armLv = playerCar.upgrades?.levels?.armor || 0;
+            playerCar.flatTireTimer = Math.max(1.8, 4.6 - armLv * 0.55);
+            playerCar.takeDamage(14);
+            particles.spawnSparks(playerCar.x, playerCar.y, 16);
+            sound.playCollision(0.85);
+            onEvent?.('⚠️ AJOIT PIIKKIMATTOON! Renkaat puhki — hae korjaus!', 0.45);
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Ground-layer rendering: Repair/Pay 'n' Spray bays, Taxi Pickup/Dropoff beacons,
+   * Stunt Ramp base silhouettes & Metallic Police Spike Strips!
+   */
+  drawGround(ctx, minX, minY, maxX, maxY, timeSec) {
+    const inView = (x, y, pad = 40) =>
+      x >= minX - pad && x <= maxX + pad && y >= minY - pad && y <= maxY + pad;
+
+    // 1. Pay 'n' Spray & Repair Bays
+    for (const st of REPAIR_STATIONS) {
+      if (!inView(st.x, st.y, 35)) continue;
+      const isPns = st.kind === 'pns';
+      const pulse = 1 + 0.08 * Math.sin(timeSec * 4.5);
+      ctx.save();
+      ctx.translate(st.x, st.y);
+      ctx.fillStyle = isPns ? 'rgba(6, 182, 212, 0.22)' : 'rgba(34, 197, 94, 0.2)';
+      ctx.beginPath();
+      ctx.arc(0, 0, st.radius * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isPns ? '#22d3ee' : '#4ade80';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 2. Taxi Pickup / Dropoff Beacons
+    const gigTarget = this.activeGig || this.gigPickup;
+    if (gigTarget && inView(gigTarget.x, gigTarget.y, 40)) {
+      const isDrop = !!this.activeGig;
+      const pulse = 1 + 0.14 * Math.sin(timeSec * 6.5);
+      ctx.save();
+      ctx.translate(gigTarget.x, gigTarget.y);
+      ctx.fillStyle = isDrop ? 'rgba(250, 204, 21, 0.26)' : 'rgba(34, 197, 94, 0.26)';
+      ctx.beginPath();
+      ctx.arc(0, 0, (isDrop ? 18 : 13) * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isDrop ? '#facc15' : '#4ade80';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Police Roadblock Spike Strips
+    for (const rb of this.roadblocks) {
+      if (!inView(rb.x, rb.y, 30)) continue;
+      ctx.save();
+      ctx.translate(rb.x, rb.y);
+      ctx.rotate(rb.angle);
+      // Black-and-yellow metallic spike bar across right/center lane
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-1.4, -3.5, 2.8, 10.5);
+      ctx.fillStyle = rb.hit ? '#64748b' : '#facc15';
+      for (let sy = -2.8; sy <= 6.2; sy += 1.6) {
+        ctx.fillRect(-1.0, sy, 2.0, 0.8);
+      }
+      // Red/white barricade cone on left edge
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, -6.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /**
+   * 3D Layer rendering: Pay 'n' Spray Garage Arches, 3D Wedge Stunt Ramps,
+   * Roadblock Hazard Beacons & Floating Taxi Labels!
+   */
+  draw3D(ctx, worldToScreen, proj, minX, minY, maxX, maxY, timeSec) {
+    const inView = (x, y, pad = 60) =>
+      x >= minX - pad && x <= maxX + pad && y >= minY - pad && y <= maxY + pad;
+
+    const badge = (x, y, z, text, col) => {
+      const p = worldToScreen(x, y, z, proj);
+      ctx.save();
+      ctx.font = '900 10px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const w = ctx.measureText(text).width + 12;
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(p.x - w * 0.5, p.y - 9, w, 18, 6) : ctx.rect(p.x - w * 0.5, p.y - 9, w, 18);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.fillText(text, p.x, p.y + 0.5);
+      ctx.restore();
+    };
+
+    // 1. Pay 'n' Spray / Repair Bay 3D Pillars & Overhead Sign
+    for (const st of REPAIR_STATIONS) {
+      if (!inView(st.x, st.y, 60)) continue;
+      const isPns = st.kind === 'pns';
+      const col = isPns ? '#22d3ee' : '#4ade80';
+      const pL0 = worldToScreen(st.x - 8, st.y, 0, proj);
+      const pL1 = worldToScreen(st.x - 8, st.y, 6.2, proj);
+      const pR0 = worldToScreen(st.x + 8, st.y, 0, proj);
+      const pR1 = worldToScreen(st.x + 8, st.y, 6.2, proj);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2.5, proj.zoom * 0.35);
+      ctx.beginPath();
+      ctx.moveTo(pL0.x, pL0.y);
+      ctx.lineTo(pL1.x, pL1.y);
+      ctx.lineTo(pR1.x, pR1.y);
+      ctx.lineTo(pR0.x, pR0.y);
+      ctx.stroke();
+      badge(st.x, st.y, 8.2, isPns ? "🎨 PAY 'N' SPRAY" : '🔧 KORJAUS', col);
+    }
+
+    // 2. 12 3D Stunt Jump Ramps (Yellow-black chevron inclined wedge!)
+    for (const ramp of STUNT_RAMPS) {
+      if (!inView(ramp.x, ramp.y, 50)) continue;
+      const c = Math.cos(ramp.angle), s = Math.sin(ramp.angle);
+      const len = 11.5, hw = 4.4;
+      const pt = (lx, ly, lz) =>
+        worldToScreen(ramp.x + lx * c - ly * s, ramp.y + lx * s + ly * c, lz, proj);
+
+      const bL = pt(-len * 0.5, -hw, 0);
+      const bR = pt(-len * 0.5, hw, 0);
+      const tR = pt(len * 0.5, hw, 3.4);
+      const tL = pt(len * 0.5, -hw, 3.4);
+      const fR = pt(len * 0.5, hw, 0);
+      const fL = pt(len * 0.5, -hw, 0);
+
+      // Side vertical support face
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(bR.x, bR.y);
+      ctx.lineTo(fR.x, fR.y);
+      ctx.lineTo(tR.x, tR.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bL.x, bL.y);
+      ctx.lineTo(fL.x, fL.y);
+      ctx.lineTo(tL.x, tL.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inclined ramp deck (bright gold/amber with crisp border!)
+      const done = this.completedStunts.has(ramp.id);
+      ctx.fillStyle = done ? '#22c55e' : '#f59e0b';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bL.x, bL.y);
+      ctx.lineTo(bR.x, bR.y);
+      ctx.lineTo(tR.x, tR.y);
+      ctx.lineTo(tL.x, tL.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing launch chevrons
+      const m1 = pt(0, 0, 1.7);
+      const m2 = pt(len * 0.35, 0, 2.9);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(m1.x, m1.y);
+      ctx.lineTo(m2.x, m2.y);
+      ctx.stroke();
+
+      badge(ramp.x, ramp.y, 5.4, done ? '🚀 HYPPY ✓' : '🚀 STUNT JUMP', done ? '#86efac' : '#fde047');
+    }
+
+    // 3. Active Taxi Pickup / Dropoff 3D Marker
+    if (this.activeGig && inView(this.activeGig.x, this.activeGig.y, 60)) {
+      const bob = 5.5 + Math.sin(timeSec * 6) * 1.2;
+      badge(this.activeGig.x, this.activeGig.y, bob, `🚕 PUDOTUS: ${this.activeGig.destName}`, '#facc15');
+    } else if (this.gigPickup && inView(this.gigPickup.x, this.gigPickup.y, 60)) {
+      const bob = 4.5 + Math.sin(timeSec * 5) * 1.0;
+      badge(this.gigPickup.x, this.gigPickup.y, bob, '🚕 OTA KEIKKA!', '#4ade80');
+    }
+
+    // 4. Police Roadblock Flashing Beacons
+    const flashBlue = Math.sin(timeSec * 16) > 0;
+    for (const rb of this.roadblocks) {
+      if (!inView(rb.x, rb.y, 40)) continue;
+      badge(rb.x, rb.y, 4.2, '🚧 PIIKKIMATTO!', flashBlue ? '#38bdf8' : '#ef4444');
+    }
+  }
+}
