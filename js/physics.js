@@ -103,15 +103,16 @@ export function resolveWorldCollisions(
       }
     }
 
-    // 3. Bridge drop-off & Water splash with automatic respawn back to road!
-    if (car.wasOnBridge && !car.onBridge && !car.onRoad) {
+    // 3. Bridge drop-off (falling off the SIDE of an elevated bridge — NEVER triggered by safe portal exits or underpasses!) & Water splash
+    const safePortalExit = car.onGroundRoad && car.nearBridgePortal;
+    if (car.wasOnBridge && !car.onBridge && !safePortalExit) {
       car.enterBridgeFall(particles, sound, onHazardEvent);
     } else if (!car.onBridge && world.isInWater(car.x, car.y)) {
       car.enterWater(particles, sound, onHazardEvent);
     }
   }
 
-  // 4. Car-to-car arcade collisions
+  // 4. Car-to-car arcade collisions (layer-aware: cars on a bridge pass cleanly over cars on an underpass below!)
   const minDist = r * 2.02;
   for (let i = 0; i < cars.length; i++) {
     const a = cars[i];
@@ -119,6 +120,7 @@ export function resolveWorldCollisions(
     for (let j = i + 1; j < cars.length; j++) {
       const c = cars[j];
       if (c.hazardState || c.jumpZ > 1.8) continue;
+      if (Math.abs((a.bridgeZ || 0) - (c.bridgeZ || 0)) > 1.1) continue;
       const dx = c.x - a.x;
       const dy = c.y - a.y;
       const distSq = dx * dx + dy * dy;

@@ -1,7 +1,7 @@
 export const CONFIG = {
-  VERSION: 'v2.4.0',
+  VERSION: 'v2.4.1',
   LAST_CHANGE:
-    '❄️ Sadekeli & Talviradat (lumi/jää), liukkaammat hiekkatiet, uusi Asetukset- & Profiili/Tiliote-valikko, liu’utus- vs. nappiohjaus, valkoinen perusauto, yläreunan kuntomittari & brändisiivous!',
+    '🌉 Aidot 2-tasoiset sillat & alikulut! Nyt voit ajaa teitä pitkin siltojen ALI (esim. Jokikatu & Penttilänkatu Suvantosillan alta) ilman törmäyksiä tai putoamista, siltojen päältä tippuu yhä sivulta!',
 
   // Unified Joensuu dynamic world origin (Joensuun Tori)
   WORLD_ORIGIN_LAT: 62.6010,

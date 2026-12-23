@@ -325,18 +325,33 @@ export class Renderer {
     }
 
     if (!isChase) {
+      // 2.5D Top-Down 2-Layer Overpass Rendering:
+      // 1) Ground-level cars drive UNDERNEATH bridges
       for (let i = 0; i < cars.length; i++) {
         const c = cars[i];
+        if (c.onBridge) continue;
         if (c.x < minX - 20 || c.x > maxX + 20 || c.y < minY - 20 || c.y > maxY + 20) continue;
         if (c !== focusCar) c.draw(ctx);
       }
-      if (focusCar) focusCar.draw(ctx);
+      if (focusCar && !focusCar.onBridge) focusCar.draw(ctx);
+
+      // 2) Elevated bridge decks rendered ABOVE ground cars (fading gently when player drives underneath!)
+      this._drawBridgeDecks2D(ctx, world, minX, minY, maxX, maxY, focusCar);
+
+      // 3) Bridge-level cars drive ON TOP of bridge decks
+      for (let i = 0; i < cars.length; i++) {
+        const c = cars[i];
+        if (!c.onBridge) continue;
+        if (c.x < minX - 20 || c.x > maxX + 20 || c.y < minY - 20 || c.y > maxY + 20) continue;
+        if (c !== focusCar) c.draw(ctx);
+      }
+      if (focusCar && focusCar.onBridge) focusCar.draw(ctx);
     }
 
     particles.drawParticles(ctx);
     ctx.restore();
 
-    // --- PASS 2: DEPTH-SORTED 3D SCENE (3D Buildings + 3D Cars + 3D Road Signs) ---
+    // --- PASS 2: DEPTH-SORTED 3D SCENE (Ground Cars & Buildings -> Elevated 3D Bridges -> Bridge Cars -> Bridge Rails!) ---
     const proj = {
       vp,
       anchorX,
@@ -352,11 +367,38 @@ export class Renderer {
       isSplit,
     };
 
-    this._drawBridges3D(ctx, world, minX, minY, maxX, maxY, proj);
     if (track && track.forestTrees && track.forestTrees.length) {
       this._drawForestTrees3D(ctx, track.forestTrees, minX, minY, maxX, maxY, proj);
     }
-    this._drawScene3D(ctx, world, cars, minX, minY, maxX, maxY, proj, focusCar, timeSec);
+    const groundCars = isChase ? cars.filter((c) => !c.onBridge) : cars;
+    const bridgeCars = isChase ? cars.filter((c) => c.onBridge) : [];
+
+    // 2A. Buildings + Ground-Level 3D Cars (visibly passing UNDERNEATH elevated bridges!)
+    this._drawScene3D(ctx, world, groundCars, minX, minY, maxX, maxY, proj, focusCar, timeSec);
+
+    // 2B. Elevated 3D Bridge Piers, Concrete Side Beams & Bridge Asphalt Deck (ramping smoothly from 0 -> 2.8m!)
+    if (isChase) {
+      this._drawBridgesDeck3D(ctx, world, minX, minY, maxX, maxY, proj, focusCar);
+    }
+
+    // 2C. Elevated Bridge-Level 3D Cars driving ON TOP of the bridge deck!
+    if (isChase && bridgeCars.length) {
+      const sortedBridgeCars = bridgeCars
+        .map((c) => {
+          const dx = c.x - proj.camX;
+          const dy = c.y - proj.camY;
+          return { car: c, ry: dx * proj.sinR + dy * proj.cosR };
+        })
+        .sort((a, b) => a.ry - b.ry);
+      for (let i = 0; i < sortedBridgeCars.length; i++) {
+        this._drawCar3D(ctx, sortedBridgeCars[i].car, proj, timeSec);
+      }
+    }
+
+    // 2D. Crisp 3D Steel Bridge Guardrails & Glowing Bridge Streetlamps raised on top of the elevated deck!
+    if (isChase) {
+      this._drawBridgesRails3D(ctx, world, minX, minY, maxX, maxY, proj, focusCar);
+    }
     drawSpecialLandmarks3D(
       ctx,
       (wx, wy, wz, p) => this._worldToScreen(wx, wy, wz, p),
@@ -428,7 +470,7 @@ export class Renderer {
         const pScr = this._worldToScreen(
           focusCar.x + Math.cos(ang) * 7.4,
           focusCar.y + Math.sin(ang) * 7.4,
-          1.4,
+          (focusCar.bridgeZ || 0) + 1.4,
           proj
         );
         const scrAng = ang + rot;
@@ -474,39 +516,249 @@ export class Renderer {
   }
 
   /**
-   * Draws unmistakable 3D raised steel bridge guardrails, stanchion posts & glowing bridge streetlamps
-   * along both sides of every Joensuu bridge over Pielisjoki & canals!
+   * 2.5D Top-Down elevated bridge decks drawn ABOVE ground cars & BELOW bridge cars!
+   * Fades softly to translucent when the player car drives underneath so you never lose sight of your car.
    */
-  _drawBridges3D(ctx, world, minX, minY, maxX, maxY, proj) {
-    if (!proj.isChase) return;
+  _drawBridgeDecks2D(ctx, world, minX, minY, maxX, maxY, focusCar) {
+    const list = world.bridgeRoads || [];
+    if (!list.length) return;
+    const visible = [];
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (!r.pts || r.pts.length < 2) continue;
+      if (!world._polyNearBox(r.pts, minX - 24, minY - 24, maxX + 24, maxY + 24)) continue;
+      visible.push(r);
+    }
+    if (!visible.length) return;
+
+    const fadeUnder = !!(focusCar && focusCar.underBridge);
+    ctx.save();
+    for (let i = 0; i < visible.length; i++) {
+      const r = visible[i];
+      let alpha = 1.0;
+      if (fadeUnder && world._polyNearBox(r.pts, focusCar.x - 28, focusCar.y - 28, focusCar.x + 28, focusCar.y + 28)) {
+        alpha = 0.44;
+      }
+      ctx.globalAlpha = alpha;
+      world._drawBridgeDeckBatch(ctx, [r]);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Helper: subdivides a bridge polyline into <= 16m spans so ramps curve smoothly 0 -> 2.8m
+   * and translucent underpass fade stays tightly localized over the player car!
+   */
+  _iterBridgeSubSegments(pts, cb) {
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k];
+      const b = pts[k + 1];
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const segLen = Math.hypot(dx, dy);
+      if (segLen < 0.8) continue;
+      const nx = -dy / segLen;
+      const ny = dx / segLen;
+      const nSub = Math.max(1, Math.ceil(segLen / 16));
+      for (let s = 0; s < nSub; s++) {
+        const t0 = s / nSub;
+        const t1 = (s + 1) / nSub;
+        const ax = a[0] + dx * t0;
+        const ay = a[1] + dy * t0;
+        const bx = a[0] + dx * t1;
+        const by = a[1] + dy * t1;
+        cb(ax, ay, bx, by, nx, ny, segLen / nSub, k === 0 && s === 0, k === pts.length - 2 && s === nSub - 1);
+      }
+    }
+  }
+
+  /**
+   * Draws TRUE 3D elevated concrete bridge piers, deck side beams/fascia, and bridge asphalt decks
+   * ABOVE ground cars so cars on Jokikatu / Penttilänkatu / underpasses visibly drive UNDERNEATH!
+   */
+  _drawBridgesDeck3D(ctx, world, minX, minY, maxX, maxY, proj, focusCar) {
     const vp = proj.vp;
+    const list = world.bridgeRoads || [];
+    const fadeUnder = !!(focusCar && focusCar.underBridge);
     ctx.save();
 
-    for (let i = 0; i < world.roads.length; i++) {
-      const r = world.roads[i];
-      if (!r.br || !r.pts || r.pts.length < 2) continue;
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (!r.pts || r.pts.length < 2) continue;
+      if (!world._polyNearBox(r.pts, minX - 24, minY - 24, maxX + 24, maxY + 24)) continue;
+
+      const roadW = world._getRoadWidth(r);
+      const halfRoad = roadW * 0.5;
+      const halfApron = halfRoad + 2.1;
+      let pierAccum = 10;
+
+      this._iterBridgeSubSegments(r.pts, (ax, ay, bx, by, nx, ny, subLen, isFirst, isLast) => {
+        const mx = (ax + bx) * 0.5;
+        const my = (ay + by) * 0.5;
+        const mScr = this._worldToScreen(mx, my, 1.4, proj);
+        if (
+          mScr.x < vp.x - 160 ||
+          mScr.x > vp.x + vp.w + 160 ||
+          mScr.y < vp.y - 160 ||
+          mScr.y > vp.y + vp.h + 180
+        ) {
+          pierAccum += subLen;
+          return;
+        }
+
+        const zA = world.getBridgeHeightAt(ax, ay);
+        const zB = world.getBridgeHeightAt(bx, by);
+        const zMid = (zA + zB) * 0.5;
+
+        let alpha = 1.0;
+        if (fadeUnder && Math.hypot(mx - focusCar.x, my - focusCar.y) < 34) {
+          alpha = 0.42;
+        }
+        ctx.globalAlpha = alpha;
+
+        // 1. Concrete bridge support piers (placed ONLY off ground roads so underpass lanes stay 100% open!)
+        if (pierAccum >= 26 && zMid > 1.35) {
+          pierAccum = 0;
+          const pierTopZ = Math.max(0.2, zMid - 0.55);
+          for (const side of [-1, 1]) {
+            const px = mx + nx * (halfRoad * 0.68) * side;
+            const py = my + ny * (halfRoad * 0.68) * side;
+            if (world.isPointOnGroundRoad(px, py, 2.2)) continue;
+            const pBot = this._worldToScreen(px, py, 0, proj);
+            const pTop = this._worldToScreen(px, py, pierTopZ, proj);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = Math.max(4.5, proj.zoom * 1.15);
+            ctx.lineCap = 'butt';
+            ctx.beginPath();
+            ctx.moveTo(pBot.x, pBot.y);
+            ctx.lineTo(pTop.x, pTop.y);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = Math.max(2.0, proj.zoom * 0.45);
+            ctx.beginPath();
+            ctx.moveTo(pBot.x - 1, pBot.y);
+            ctx.lineTo(pTop.x - 1, pTop.y);
+            ctx.stroke();
+          }
+        }
+        pierAccum += subLen;
+
+        // 2. Concrete bridge deck side fascia / girders (gives solid 3D elevated bridge thickness!)
+        const zAUnder = Math.max(0, zA - 0.65);
+        const zBUnder = Math.max(0, zB - 0.65);
+        if (zMid > 0.25) {
+          for (const side of [-1, 1]) {
+            const ex1 = ax + nx * halfApron * side;
+            const ey1 = ay + ny * halfApron * side;
+            const ex2 = bx + nx * halfApron * side;
+            const ey2 = by + ny * halfApron * side;
+            const p0 = this._worldToScreen(ex1, ey1, zAUnder, proj);
+            const p1 = this._worldToScreen(ex2, ey2, zBUnder, proj);
+            const p2 = this._worldToScreen(ex2, ey2, zB, proj);
+            const p3 = this._worldToScreen(ex1, ey1, zA, proj);
+            ctx.fillStyle = side > 0 ? '#475569' : '#334155';
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineTo(p3.x, p3.y);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // 3. Elevated concrete sidewalk apron quad
+        const aL = this._worldToScreen(ax - nx * halfApron, ay - ny * halfApron, zA, proj);
+        const aR = this._worldToScreen(ax + nx * halfApron, ay + ny * halfApron, zA, proj);
+        const bR = this._worldToScreen(bx + nx * halfApron, by + ny * halfApron, zB, proj);
+        const bL = this._worldToScreen(bx - nx * halfApron, by - ny * halfApron, zB, proj);
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.moveTo(aL.x, aL.y);
+        ctx.lineTo(aR.x, aR.y);
+        ctx.lineTo(bR.x, bR.y);
+        ctx.lineTo(bL.x, bL.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. Elevated bridge asphalt quad
+        const rAL = this._worldToScreen(ax - nx * halfRoad, ay - ny * halfRoad, zA + 0.02, proj);
+        const rAR = this._worldToScreen(ax + nx * halfRoad, ay + ny * halfRoad, zA + 0.02, proj);
+        const rBR = this._worldToScreen(bx + nx * halfRoad, by + ny * halfRoad, zB + 0.02, proj);
+        const rBL = this._worldToScreen(bx - nx * halfRoad, by - ny * halfRoad, zB + 0.02, proj);
+        ctx.fillStyle = '#3b4454';
+        ctx.beginPath();
+        ctx.moveTo(rAL.x, rAL.y);
+        ctx.lineTo(rAR.x, rAR.y);
+        ctx.lineTo(rBR.x, rBR.y);
+        ctx.lineTo(rBL.x, rBL.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // 5. Crisp dashed white lane divider on bridge deck
+        if (r.w >= 9.5) {
+          const cA = this._worldToScreen(ax, ay, zA + 0.05, proj);
+          const cB = this._worldToScreen(bx, by, zB + 0.05, proj);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+          ctx.lineWidth = Math.max(1.2, proj.zoom * 0.14);
+          ctx.setLineDash([Math.max(4, proj.zoom * 1.1), Math.max(4, proj.zoom * 1.2)]);
+          ctx.beginPath();
+          ctx.moveTo(cA.x, cA.y);
+          ctx.lineTo(cB.x, cB.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 6. Steel expansion joints at bridge deck transitions
+        if (isFirst || isLast) {
+          const jL = isFirst ? rAL : rBL;
+          const jR = isFirst ? rAR : rBR;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = Math.max(1.8, proj.zoom * 0.24);
+          ctx.beginPath();
+          ctx.moveTo(jL.x, jL.y);
+          ctx.lineTo(jR.x, jR.y);
+          ctx.stroke();
+        }
+      });
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draws unmistakable 3D raised steel bridge guardrails, stanchion posts & glowing bridge streetlamps
+   * sitting ON TOP of every elevated Joensuu bridge deck!
+   */
+  _drawBridgesRails3D(ctx, world, minX, minY, maxX, maxY, proj, focusCar) {
+    if (!proj.isChase) return;
+    const vp = proj.vp;
+    const list = world.bridgeRoads || [];
+    const fadeUnder = !!(focusCar && focusCar.underBridge);
+    ctx.save();
+
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (!r.pts || r.pts.length < 2) continue;
       if (!world._polyNearBox(r.pts, minX - 20, minY - 20, maxX + 20, maxY + 20)) continue;
 
       const half = world._getRoadWidth(r) * 0.5 + 1.9;
       let accum = 0;
 
-      for (let k = 0; k < r.pts.length - 1; k++) {
-        const a = r.pts[k];
-        const b = r.pts[k + 1];
-        const dx = b[0] - a[0];
-        const dy = b[1] - a[1];
-        const segLen = Math.hypot(dx, dy);
-        if (segLen < 1.0) continue;
-        const nx = -dy / segLen;
-        const ny = dx / segLen;
+      this._iterBridgeSubSegments(r.pts, (a0x, a0y, b0x, b0y, nx, ny, segLen) => {
+        const zA = world.getBridgeHeightAt(a0x, a0y);
+        const zB = world.getBridgeHeightAt(b0x, b0y);
+        const cmx = (a0x + b0x) * 0.5;
+        const cmy = (a0y + b0y) * 0.5;
+        ctx.globalAlpha = fadeUnder && Math.hypot(cmx - focusCar.x, cmy - focusCar.y) < 34 ? 0.45 : 1.0;
 
         for (const side of [-1, 1]) {
-          const ax = a[0] + nx * half * side;
-          const ay = a[1] + ny * half * side;
-          const bx = b[0] + nx * half * side;
-          const by = b[1] + ny * half * side;
+          const ax = a0x + nx * half * side;
+          const ay = a0y + ny * half * side;
+          const bx = b0x + nx * half * side;
+          const by = b0y + ny * half * side;
 
-          // NEVER draw a 3D bridge guardrail across an adjacent dual-carriageway lane or intersection!
+          // NEVER draw a 3D bridge guardrail across an adjacent dual-carriageway bridge lane or portal!
           const mx = (ax + bx) * 0.5;
           const my = (ay + by) * 0.5;
           if (
@@ -517,8 +769,8 @@ export class Renderer {
             continue;
           }
 
-          const aBot = this._worldToScreen(ax, ay, 0, proj);
-          const bBot = this._worldToScreen(bx, by, 0, proj);
+          const aBot = this._worldToScreen(ax, ay, zA, proj);
+          const bBot = this._worldToScreen(bx, by, zB, proj);
           if (
             Math.max(aBot.x, bBot.x) < vp.x - 40 ||
             Math.min(aBot.x, bBot.x) > vp.x + vp.w + 40 ||
@@ -528,10 +780,10 @@ export class Renderer {
             continue;
           }
 
-          const aTop = this._worldToScreen(ax, ay, 1.85, proj);
-          const bTop = this._worldToScreen(bx, by, 1.85, proj);
-          const aMid = this._worldToScreen(ax, ay, 0.95, proj);
-          const bMid = this._worldToScreen(bx, by, 0.95, proj);
+          const aTop = this._worldToScreen(ax, ay, zA + 1.85, proj);
+          const bTop = this._worldToScreen(bx, by, zB + 1.85, proj);
+          const aMid = this._worldToScreen(ax, ay, zA + 0.95, proj);
+          const bMid = this._worldToScreen(bx, by, zB + 0.95, proj);
 
           // Translucent steel railing panel shadow
           ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
@@ -558,14 +810,15 @@ export class Renderer {
           ctx.lineTo(bMid.x, bMid.y);
           ctx.stroke();
 
-          // Vertical steel railing posts every ~12m + tall glowing yellow bridge streetlamps every ~36m!
-          const steps = Math.max(1, Math.floor(segLen / 12));
+          // Vertical steel railing posts every ~10m + tall glowing yellow bridge streetlamps every ~36m!
+          const steps = Math.max(1, Math.floor(segLen / 10));
           for (let s = 0; s <= steps; s++) {
             const t = s / steps;
             const px = ax + (bx - ax) * t;
             const py = ay + (by - ay) * t;
-            const pBot = this._worldToScreen(px, py, 0, proj);
-            const pTop = this._worldToScreen(px, py, 1.9, proj);
+            const pz = zA + (zB - zA) * t;
+            const pBot = this._worldToScreen(px, py, pz, proj);
+            const pTop = this._worldToScreen(px, py, pz + 1.9, proj);
             ctx.strokeStyle = '#cbd5e1';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
@@ -574,8 +827,8 @@ export class Renderer {
             ctx.stroke();
 
             // Glowing bridge streetlamp on alternating posts!
-            if ((Math.floor((accum + segLen * t) / 36) + (side > 0 ? 1 : 0)) % 2 === 0 && s % 3 === 0) {
-              const lampTop = this._worldToScreen(px, py, 6.8, proj);
+            if ((Math.floor((accum + segLen * t) / 36) + (side > 0 ? 1 : 0)) % 2 === 0 && s === 0) {
+              const lampTop = this._worldToScreen(px, py, pz + 6.8, proj);
               ctx.strokeStyle = '#94a3b8';
               ctx.lineWidth = 1.8;
               ctx.beginPath();
@@ -590,7 +843,7 @@ export class Renderer {
           }
         }
         accum += segLen;
-      }
+      });
     }
     ctx.restore();
   }
@@ -751,7 +1004,8 @@ export class Renderer {
     const sin = Math.sin(car.angle);
     const braking = car.input.throttle < 0 || car.input.drift;
     const roofCol = isPolice ? '#f8fafc' : isMini ? car.color.roof || '#f8fafc' : car.color.body;
-    const zOff = (car.fallZ || 0) + (car.jumpZ || 0);
+    const baseZ = car.bridgeZ || 0;
+    const zOff = baseZ + (car.fallZ || 0) + (car.jumpZ || 0);
 
     const pt = (lx, ly, lz) => {
       const wx = car.x + lx * cos - ly * sin;
@@ -797,14 +1051,14 @@ export class Renderer {
     ctx.save();
     if (car.hazardState === 'water') ctx.globalAlpha = 0.72;
 
-    // 1. Contact shadow (hidden when plunging off a bridge)
-    if (zOff > -1.2) {
+    // 1. Contact shadow (sits right on elevated bridge deck when onBridge, hidden when plunging off a bridge)
+    if ((car.fallZ || 0) > -1.2) {
       const shCorners = [
         [L * 0.52 + 0.45, -W * 0.52 + 0.52],
         [L * 0.52 + 0.45, W * 0.52 + 0.52],
         [-L * 0.52 + 0.45, W * 0.52 + 0.52],
         [-L * 0.52 + 0.45, -W * 0.52 + 0.52],
-      ].map(([lx, ly]) => this._worldToScreen(car.x + lx * cos - ly * sin, car.y + lx * sin + ly * cos, 0, proj));
+      ].map(([lx, ly]) => this._worldToScreen(car.x + lx * cos - ly * sin, car.y + lx * sin + ly * cos, baseZ + 0.03, proj));
       drawQuad(shCorners[0], shCorners[1], shCorners[2], shCorners[3], 'rgba(0,0,0,0.48)');
     }
 

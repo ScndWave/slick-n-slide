@@ -44,6 +44,7 @@ export class WeaponSystem {
     this.oils.push({
       x: backX,
       y: backY,
+      onBridge: !!car.onBridge,
       ownerId: car.id,
       age: 0,
       maxAge: CONFIG.OIL_LIFETIME,
@@ -66,6 +67,7 @@ export class WeaponSystem {
     this.missiles.push({
       x: fwdX,
       y: fwdY,
+      onBridge: !!car.onBridge,
       angle: car.angle,
       speed: Math.max(CONFIG.MISSILE_SPEED, car.speed + 26),
       ownerId: car.id,
@@ -89,6 +91,7 @@ export class WeaponSystem {
 
       for (let c = 0; c < cars.length; c++) {
         const car = cars[c];
+        if (!!car.onBridge !== !!oil.onBridge) continue;
         if (car.id === oil.ownerId && car.oilImmunityTimer > 0) continue;
         if (car.oilSlipTimer > 0.1 || car.spinoutTimer > 0.1) continue;
         const d = Math.hypot(car.x - oil.x, car.y - oil.y);
@@ -169,6 +172,7 @@ export class WeaponSystem {
       let hitCar = null;
       for (let c = 0; c < cars.length; c++) {
         const car = cars[c];
+        if (!!car.onBridge !== !!m.onBridge) continue;
         if (car.id === m.ownerId && m.age < 0.25) continue;
         if (Math.hypot(car.x - m.x, car.y - m.y) < CONFIG.CAR_RADIUS + 1.15) {
           exploded = true;

@@ -71,6 +71,8 @@ function packCarState(id, car) {
     sp: car.spinoutTimer > 0 ? 1 : 0,
     hz: car.hazardState || '',
     fz: Math.round((car.fallZ || 0) * 100) / 100,
+    ob: car.onBridge ? 1 : 0,
+    bz: Math.round((car.bridgeZ || 0) * 10) / 10,
     lap: car.lap,
     cp: car.nextCheckpoint,
     fin: car.finished ? 1 : 0,
@@ -755,6 +757,8 @@ export class NetworkManager {
         remoteCar.spinoutTimer = s.sp ? 0.2 : 0;
         remoteCar.hazardState = s.hz || null;
         remoteCar.fallZ = s.fz || 0;
+        remoteCar.onBridge = !!s.ob;
+        remoteCar.bridgeZ = s.bz || 0;
         remoteCar.lap = s.lap ?? remoteCar.lap;
         remoteCar.nextCheckpoint = s.cp ?? remoteCar.nextCheckpoint;
         remoteCar.finished = !!s.fin;

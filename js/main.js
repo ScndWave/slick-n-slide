@@ -2367,6 +2367,7 @@ class GameApp {
         for (let i = 0; i < this.cars.length; i++) {
           const other = this.cars[i];
           if (other.role !== 'traffic' && other.role !== 'police') continue;
+          if (Math.abs((other.bridgeZ || 0) - (p.bridgeZ || 0)) > 1.1) continue;
           const dist = Math.hypot(other.x - p.x, other.y - p.y);
           if (dist > CONFIG.CAR_RADIUS * 2.05 && dist < 6.4) {
             const lastT = this.nearMissCooldowns.get(other.id) || -99;

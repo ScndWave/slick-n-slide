@@ -162,6 +162,7 @@ export class PoliceSystem {
     // 1. Measure distances & despawn distant patrols
     let nearestPoliceDist = Infinity;
     let nearestChaserDist = Infinity;
+    let nearestSameLayerChaserDist = Infinity;
     let activeChasers = 0;
 
     for (let i = this.policeCars.length - 1; i >= 0; i--) {
@@ -177,6 +178,8 @@ export class PoliceSystem {
       if (p.sirenActive) {
         activeChasers++;
         if (d < nearestChaserDist) nearestChaserDist = d;
+        const sameLayer = Math.abs((p.bridgeZ || 0) - (playerCar.bridgeZ || 0)) <= 1.1;
+        if (sameLayer && d < nearestSameLayerChaserDist) nearestSameLayerChaserDist = d;
       }
     }
 
@@ -273,8 +276,8 @@ export class PoliceSystem {
         this.escapeTimer = CONFIG.POLICE_ESCAPE_TIME;
       }
 
-      // Real stopping/arrest lock when police box you in or you pull over!
-      if (nearestChaserDist < 15.0 && kmh < 28) {
+      // Real stopping/arrest lock when police box you in on the SAME elevation layer!
+      if (nearestSameLayerChaserDist < 15.0 && kmh < 28) {
         // Gentle pull-over slowdown drag if player isn't flooring throttle + turbo
         if (kmh < 18 && playerCar.turboTimer <= 0 && playerCar.input.throttle <= 0) {
           playerCar.vx *= Math.max(0, 1 - 2.5 * dt);

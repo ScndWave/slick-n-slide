@@ -177,6 +177,9 @@ export function maintainFreemodeTraffic(world, playerCar, allCars, targetCount =
     car.trafficEdge = edgeIdx;
     car.trafficForward = forward;
     car.trafficPtIdx = 1;
+    car.onBridge = !!edge.br;
+    car.bridgeZ = edge.br ? world.getBridgeHeightAt(p0[0], p0[1]) : 0;
+    car._elevInit = true;
     allCars.push(car);
     trafficCount++;
   }
@@ -231,6 +234,7 @@ export function updateTrafficAI(car, dt, world, allCars) {
   for (let i = 0; i < allCars.length; i++) {
     const other = allCars[i];
     if (other.id === car.id) continue;
+    if (Math.abs((other.bridgeZ || 0) - (car.bridgeZ || 0)) > 1.1) continue;
     const dx = other.x - car.x;
     const dy = other.y - car.y;
     const dist = Math.hypot(dx, dy);

@@ -104,6 +104,9 @@ export class DynamicCityWorld {
     this.parks = [];
     this.plazas = [];
     this.roads = [];
+    this.bridgeRoads = [];   // deduplicated elevated bridge polylines
+    this.bridgePortals = []; // true ground<->bridge transition portals
+    this.BRIDGE_DECK_Z = 2.8;
     this.signs = [];
     this.roadEdges = []; // flattened navigable edges with global coords
 
@@ -536,6 +539,9 @@ export class DynamicCityWorld {
       this.adj[gb].push({ to: ga, edgeIdx, len: e.len });
     }
 
+    // 5b. Rebuild deduplicated elevated bridge list & true ground<->bridge portals!
+    this._rebuildBridgePortals();
+
     // 6. Invalidate any cached ground chunks overlapping this newly streamed sector
     const b = sec.bounds;
     const cs = this.chunkWorldSize;
@@ -812,14 +818,123 @@ export class DynamicCityWorld {
   }
 
   /**
-   * Returns true if placing a bridge guardrail at (x, y) would collide with an adjacent lane
-   * or cross-street — prevents guardrails from EVER cutting across any drivable road!
+   * Builds deduplicated elevated bridge polylines and detects every true ground<->bridge portal
+   * (outer ends of bridge chains where a bridge meets a ground approach road — NOT mid-span underpasses!).
+   */
+  _rebuildBridgePortals() {
+    const seen = new Set();
+    const uniq = [];
+    for (let i = 0; i < this.roads.length; i++) {
+      const r = this.roads[i];
+      if (!r.br || !r.pts || r.pts.length < 2) continue;
+      const p0 = r.pts[0];
+      const p1 = r.pts[r.pts.length - 1];
+      const k1 = `${Math.round(p0[0])},${Math.round(p0[1])}_${Math.round(p1[0])},${Math.round(p1[1])}`;
+      const k2 = `${Math.round(p1[0])},${Math.round(p1[1])}_${Math.round(p0[0])},${Math.round(p0[1])}`;
+      if (seen.has(k1) || seen.has(k2)) continue;
+      seen.add(k1);
+      uniq.push(r);
+    }
+    this.bridgeRoads = uniq;
+
+    const portals = [];
+    for (let i = 0; i < uniq.length; i++) {
+      const br = uniq[i];
+      const pts = br.pts;
+      const halfW = this._getRoadWidth(br) * 0.5;
+      const ends = [
+        { p: pts[0], next: pts[1] },
+        { p: pts[pts.length - 1], next: pts[pts.length - 2] },
+      ];
+      for (let e = 0; e < 2; e++) {
+        const { p, next } = ends[e];
+        let touchesOtherBridge = false;
+        for (let j = 0; j < uniq.length; j++) {
+          if (j === i) continue;
+          const ob = uniq[j].pts;
+          const d0 = Math.hypot(ob[0][0] - p[0], ob[0][1] - p[1]);
+          const d1 = Math.hypot(ob[ob.length - 1][0] - p[0], ob[ob.length - 1][1] - p[1]);
+          if (d0 < 4.5 || d1 < 4.5) {
+            touchesOtherBridge = true;
+            break;
+          }
+        }
+        if (touchesOtherBridge) continue;
+        const dx = next[0] - p[0];
+        const dy = next[1] - p[1];
+        const len = Math.hypot(dx, dy) || 1;
+        portals.push({
+          x: p[0],
+          y: p[1],
+          dirX: dx / len, // unit vector pointing INTO the bridge
+          dirY: dy / len,
+          halfW,
+          road: br,
+        });
+      }
+    }
+    this.bridgePortals = portals;
+  }
+
+  getNearestBridgePortal(x, y) {
+    let best = null;
+    let bestDistSq = Infinity;
+    for (let i = 0; i < this.bridgePortals.length; i++) {
+      const p = this.bridgePortals[i];
+      const dx = x - p.x;
+      const dy = y - p.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        best = p;
+      }
+    }
+    if (!best) return { portal: null, dist: Infinity, along: -999 };
+    const along = (x - best.x) * best.dirX + (y - best.y) * best.dirY;
+    return { portal: best, dist: Math.sqrt(bestDistSq), along };
+  }
+
+  distToNearestBridgePortal(x, y) {
+    return this.getNearestBridgePortal(x, y).dist;
+  }
+
+  /**
+   * Smooth 3D bridge deck elevation height (0m flush at portals -> 2.8m elevated over rivers & underpasses!).
+   */
+  getBridgeHeightAt(x, y) {
+    const dPortal = this.distToNearestBridgePortal(x, y);
+    const rampLen = 22.0;
+    if (dPortal >= rampLen) return this.BRIDGE_DECK_Z;
+    const t = Math.max(0, Math.min(1, dPortal / rampLen));
+    return this.BRIDGE_DECK_Z * (t * t * (3 - 2 * t));
+  }
+
+  /**
+   * Returns true if (x, y) lies on a ground-level road (used to keep 3D bridge piers off underpass lanes!).
+   */
+  isPointOnGroundRoad(x, y, pad = 1.6) {
+    const segs = this._queryGrid(this.roadGrid, x, y, 12);
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (s.bridge) continue;
+      const { distSq } = distToSegmentSq(x, y, s.ax, s.ay, s.bx, s.by);
+      const lim = s.halfW + pad;
+      if (distSq < lim * lim) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Returns true if placing an elevated bridge guardrail at (x, y) would collide with an adjacent
+   * bridge lane or a portal ground approach — ground underpass roads BELOW the bridge do NOT erase rails!
    */
   isBridgeRailBlocked(x, y, ownerRoad) {
+    const nearPortal = this.distToNearestBridgePortal(x, y) < 16.0;
     const segs = this._queryGrid(this.roadGrid, x, y, 8);
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i];
       if (s.road === ownerRoad) continue;
+      if (!s.bridge && !nearPortal) continue;
       const { distSq } = distToSegmentSq(x, y, s.ax, s.ay, s.bx, s.by);
       const lim = s.halfW + 1.4;
       if (distSq < lim * lim) return true;
@@ -827,36 +942,97 @@ export class DynamicCityWorld {
     return false;
   }
 
-  sampleRoad(x, y) {
+  /**
+   * 2-Layer Road & Bridge Sampler:
+   * - currentOnBridge = false (ground): stays underneath bridges when driving on underpass roads;
+   *   climbs onto a bridge ONLY through a real Bridge Portal!
+   * - currentOnBridge = true (bridge): stays on the elevated deck over rivers & underpasses;
+   *   descends safely back to ground ONLY through a Bridge Portal (going off the side triggers bridge fall!).
+   * - currentOnBridge = null (initial spawn): resolves from surface automatically.
+   */
+  sampleRoad(x, y, currentOnBridge = null) {
     const segs = this._queryGrid(this.roadGrid, x, y, 28);
-    let bestDistSq = Infinity;
-    let onRoad = false;
-    let onBridge = false;
-    let onGravel = false;
-    let streetName = '';
-    let speedLimit = 50;
+    let bestGroundDistSq = Infinity;
+    let bestBridgeDistSq = Infinity;
+    let onGroundRoad = false;
+    let onGroundGravel = false;
+    let onBridgeStrict = false;
+    let onBridgeDeck = false;
+    let groundName = '';
+    let groundLimit = 50;
+    let bridgeName = '';
+    let bridgeLimit = 50;
+
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i];
       const { distSq } = distToSegmentSq(x, y, s.ax, s.ay, s.bx, s.by);
-      if (distSq <= s.halfW * s.halfW) {
-        onRoad = true;
-        if (s.bridge) onBridge = true;
-        if (s.gravel) onGravel = true;
-      } else if (s.bridge && distSq <= (s.halfW + 1.0) * (s.halfW + 1.0)) {
-        onBridge = true;
-      }
-      if (distSq < bestDistSq) {
-        bestDistSq = distSq;
-        if (s.name) streetName = s.name;
-        if (s.speedLimit) speedLimit = s.speedLimit;
+      if (s.bridge) {
+        if (distSq <= s.halfW * s.halfW) {
+          onBridgeStrict = true;
+          onBridgeDeck = true;
+        } else if (distSq <= (s.halfW + 1.0) * (s.halfW + 1.0)) {
+          onBridgeDeck = true;
+        }
+        if (distSq < bestBridgeDistSq) {
+          bestBridgeDistSq = distSq;
+          if (s.name) bridgeName = s.name;
+          if (s.speedLimit) bridgeLimit = s.speedLimit;
+        }
+      } else {
+        if (distSq <= s.halfW * s.halfW) {
+          onGroundRoad = true;
+          if (s.gravel) onGroundGravel = true;
+        }
+        if (distSq < bestGroundDistSq) {
+          bestGroundDistSq = distSq;
+          if (s.name) groundName = s.name;
+          if (s.speedLimit) groundLimit = s.speedLimit;
+        }
       }
     }
+
+    const pInfo = this.getNearestBridgePortal(x, y);
+    const nearBridgePortal = pInfo.dist <= 18.0;
+
+    let onBridge = false;
+    if (currentOnBridge === true) {
+      if (onBridgeDeck) {
+        // Stay on bridge unless exiting through a portal onto the connecting ground road
+        if (nearBridgePortal && onGroundRoad && (!onBridgeStrict || pInfo.along < -1.0)) {
+          onBridge = false;
+        } else {
+          onBridge = true;
+        }
+      } else {
+        onBridge = false;
+      }
+    } else if (currentOnBridge === false) {
+      // Only climb onto a bridge at a true Bridge Portal (NEVER when passing underneath an overpass!)
+      if (nearBridgePortal && onBridgeDeck && (pInfo.along >= 0.2 || !onGroundRoad)) {
+        onBridge = true;
+      } else {
+        onBridge = false;
+      }
+    } else {
+      onBridge = onBridgeStrict && !onGroundRoad;
+    }
+
+    const onRoad = onBridge ? onBridgeDeck : onGroundRoad;
+    const underBridge = !onBridge && onBridgeDeck;
+    const bestDistSq = onBridge
+      ? bestBridgeDistSq
+      : Math.min(bestGroundDistSq, bestBridgeDistSq);
+
     return {
       onRoad,
+      onGroundRoad,
       onBridge,
-      onGravel,
-      streetName: streetName || 'Joensuu',
-      speedLimit,
+      underBridge,
+      nearBridgePortal,
+      bridgeHeight: onBridge ? this.getBridgeHeightAt(x, y) : 0,
+      onGravel: onBridge ? false : onGroundGravel,
+      streetName: (onBridge ? bridgeName || groundName : groundName || bridgeName) || 'Joensuu',
+      speedLimit: onBridge ? bridgeLimit : groundLimit,
       distToRoad: Math.sqrt(bestDistSq),
     };
   }
@@ -1117,24 +1293,21 @@ export class DynamicCityWorld {
 
     this._drawRoadBatch(ctx, nonBridgeRoads, false);
 
-    // 5. Realistic Bridges elevated high over Pielisjoki (ZERO round end-caps / "rinkulat"!)
+    // 5. Soft underpass shadow cast onto ground roads & Pielisjoki below bridges!
+    // (Elevated bridge decks themselves are rendered dynamically ABOVE ground cars in renderer.js so cars visibly drive UNDERNEATH!)
     if (bridgeRoads.length) {
-      // 5a. Deep offset shadow cast down onto the dark river below!
       ctx.save();
-      ctx.translate(5.5, 7.5);
+      ctx.translate(4.5, 6.2);
       ctx.lineCap = 'butt';
       ctx.lineJoin = 'miter';
       for (const r of bridgeRoads) {
         const w = this._getRoadWidth(r);
         this._tracePolyline(ctx, r.pts);
-        ctx.strokeStyle = 'rgba(2, 10, 22, 0.58)';
-        ctx.lineWidth = w + 5.2;
+        ctx.strokeStyle = 'rgba(2, 10, 22, 0.44)';
+        ctx.lineWidth = w + 5.0;
         ctx.stroke();
       }
       ctx.restore();
-
-      // 5b. Concrete bridge deck, raised sidewalk edges, expansion joints & side railings ONLY on sides!
-      this._drawBridgeDeckBatch(ctx, bridgeRoads);
     }
 
     ctx.restore();

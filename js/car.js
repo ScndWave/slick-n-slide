@@ -71,9 +71,14 @@ export class Car {
     this.respawnGraceTimer = 0;
     this.lastSafePos = { x: this.x, y: this.y, angle: this.angle };
 
-    // Surface & road rules state
+    // Surface & road rules state (2-Layer Overpass / Underpass elevation!)
     this.onRoad = true;
+    this.onGroundRoad = true;
     this.onBridge = false;
+    this.underBridge = false;
+    this.nearBridgePortal = false;
+    this.bridgeZ = 0;
+    this._elevInit = false;
     this.onGravel = false;
     this.forceGravel = false;
     this.weather = 'clear'; // 'clear' | 'rain' | 'snow'
@@ -153,7 +158,10 @@ export class Car {
     if (this.hazardState || this.respawnGraceTimer > 0) return;
     this.hazardState = 'bridge_fall';
     this.hazardTimer = CONFIG.HAZARD_RESPAWN_TIME;
-    this.fallZ = 0;
+    this.fallZ = this.bridgeZ || 0;
+    this.bridgeZ = 0;
+    this.onBridge = false;
+    this.underBridge = false;
     this.fallVz = -3.5;
     this.angVel = (Math.random() < 0.5 ? 1 : -1) * 4.5;
     this.driftComboScore = 0;
@@ -177,8 +185,13 @@ export class Car {
     this.hazardTimer = 0;
     this.fallZ = 0;
     this.fallVz = 0;
+    this.bridgeZ = 0;
     this.wasOnBridge = false;
     this.onBridge = false;
+    this.underBridge = false;
+    this.onGroundRoad = true;
+    this.nearBridgePortal = false;
+    this._elevInit = true;
     this.onRoad = true;
     this.spinoutTimer = 0;
     this.oilSlipTimer = 0;
@@ -289,12 +302,18 @@ export class Car {
       return;
     }
 
-    const surf = world.sampleRoad(this.x, this.y);
+    const surf = world.sampleRoad(this.x, this.y, this._elevInit ? this.onBridge : null);
+    this._elevInit = true;
     const inPilkko = isInsidePilkkoLot(this.x, this.y);
     const inAirport = isInsideAirportTarmac(this.x, this.y);
     this.wasOnBridge = this.onBridge;
     this.onRoad = surf.onRoad || inPilkko || inAirport;
+    this.onGroundRoad = surf.onGroundRoad || inPilkko || inAirport;
     this.onBridge = surf.onBridge;
+    this.underBridge = surf.underBridge;
+    this.nearBridgePortal = surf.nearBridgePortal;
+    const targetBridgeZ = this.onBridge ? (surf.bridgeHeight || 0) : 0;
+    this.bridgeZ += (targetBridgeZ - this.bridgeZ) * Math.min(1, 14 * dt);
     this.onGravel = !inPilkko && !inAirport && !this.onBridge && (this.forceGravel || !!surf.onGravel);
     if (inPilkko) {
       this.streetName = 'Pilkon Ostoskeskus (Parkki)';
@@ -307,9 +326,9 @@ export class Car {
       if (surf.speedLimit) this.speedLimit = surf.speedLimit;
     }
 
-    // Save last safe road position (not right on a bridge edge!) for automatic water/bridge respawn
+    // Save last safe road position (not on a bridge or right underneath an overpass!) for automatic water/bridge respawn
     this.safeSaveTimer -= dt;
-    if (this.onRoad && !this.onBridge && this.safeSaveTimer <= 0 && !world.isInWater(this.x, this.y)) {
+    if (this.onRoad && !this.onBridge && !this.underBridge && this.safeSaveTimer <= 0 && !world.isInWater(this.x, this.y)) {
       this.safeSaveTimer = 0.4;
       this.lastSafePos = { x: this.x, y: this.y, angle: this.angle };
     }
